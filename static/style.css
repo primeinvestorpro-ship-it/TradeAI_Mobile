@@ -2016,11 +2016,42 @@ body {
 .card,
 .gti-panel,
 .modal-card,
-.modal-content {
+.modal-content,
+.table-container,
+.settings-panel,
+.argon-kpi-card,
+.view-mode-bar,
+.opt-metric-chip,
+.opt-prob-block,
+.scanner-card,
+.log-box,
+.futures-card {
   background: var(--th-card) !important;
   border-color: var(--th-border) !important;
   color: var(--th-text) !important;
   box-shadow: 0 10px 28px rgba(5, 3, 12, 0.25) !important;
+}
+
+.opt-metric-chip,
+.opt-prob-block {
+  background: var(--th-surface) !important;
+}
+
+.opt-prob-bar {
+  background: var(--th-input) !important;
+}
+
+.opt-chip-val,
+.argon-kpi-value,
+.strike-cell,
+tbody td strong {
+  color: var(--th-title) !important;
+}
+
+.opt-chip-lbl,
+.opt-chip-sub,
+.argon-kpi-label {
+  color: var(--th-muted) !important;
 }
 
 .card-title,
@@ -2056,6 +2087,7 @@ textarea:focus {
 
 table,
 .table-container table {
+  background: transparent !important;
   color: var(--th-text) !important;
 }
 
@@ -2066,8 +2098,25 @@ th {
   border-bottom: 1px solid var(--th-border) !important;
 }
 
+tbody tr {
+  background: transparent !important;
+}
+
+tbody tr.row-atm {
+  background: var(--th-accent-soft) !important;
+}
+
+tbody tr.row-res {
+  background: rgba(244, 63, 94, 0.08) !important;
+}
+
+tbody tr.row-sup {
+  background: rgba(16, 185, 129, 0.08) !important;
+}
+
 tbody td,
 td {
+  color: var(--th-text) !important;
   border-bottom: 1px solid var(--th-border) !important;
 }
 
