@@ -289,11 +289,6 @@ class KiteClient:
 
         expiries = sorted({i["expiry"] for i in options})
         selected_expiry = expiries[0]
-        # If nearest contract is expiring within rollover_days (e.g. within 3 days, month-end week),
-        # roll over to next month's contract so premiums have adequate time value and avoid delivery margin risk
-        rollover_days = self.settings.get("expiry_rollover_days", 3)
-        if len(expiries) > 1 and (selected_expiry - today).days <= rollover_days:
-            selected_expiry = expiries[1]
 
         chain = [i for i in options if i["expiry"] == selected_expiry]
         return selected_expiry, chain
