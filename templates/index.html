@@ -410,26 +410,26 @@
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 0;border-bottom:1px solid #f1f5f9;font-size:12px;">
           <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
             <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;">
-              <input type="checkbox" id="gdMtmSlEnabled" {{ 'checked' if settings.get('mtm_sl_enabled', True) }} />
+              <input type="checkbox" id="gdMtmSlEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('mtm_sl_enabled', True) }} />
               MTM Stop Loss (₹):
-              <input type="number" id="gdMaxLoss" value="{{ settings.get('max_loss', 4000) }}" step="100" min="100" style="width:78px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#dc2626;" />
+              <input type="number" id="gdMaxLoss" oninput="window._guardianInputsDirty=true" value="{{ settings.get('max_loss', 4000) }}" step="100" min="100" style="width:78px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#dc2626;" />
             </label>
             <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;">
-              <input type="checkbox" id="gdTrailEnabled" {{ 'checked' if settings.get('trailing_sl_enabled', True) }} />
+              <input type="checkbox" id="gdTrailEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('trailing_sl_enabled', True) }} />
               Trailing SL · Activate @ ₹:
-              <input type="number" id="gdTrailAct" value="{{ settings.get('trailing_activation', 1500) }}" step="100" min="100" style="width:74px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#059669;" />
+              <input type="number" id="gdTrailAct" oninput="window._guardianInputsDirty=true" value="{{ settings.get('trailing_activation', 1500) }}" step="100" min="100" style="width:74px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#059669;" />
               Trail Gap ₹:
-              <input type="number" id="gdTrailGap" value="{{ settings.get('trailing_gap', 750) }}" step="50" min="50" style="width:68px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#0284c7;" />
+              <input type="number" id="gdTrailGap" oninput="window._guardianInputsDirty=true" value="{{ settings.get('trailing_gap', 750) }}" step="50" min="50" style="width:68px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#0284c7;" />
             </label>
             <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;">
-              <input type="checkbox" id="gdPerPosEnabled" {{ 'checked' if settings.get('per_pos_sl_enabled', True) }} />
+              <input type="checkbox" id="gdPerPosEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('per_pos_sl_enabled', True) }} />
               Per-Pos SL (%):
-              <input type="number" id="gdPerPosPct" value="{{ settings.get('per_pos_sl_pct', 25) }}" step="1" min="1" max="95" style="width:54px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#dc2626;" />
+              <input type="number" id="gdPerPosPct" oninput="window._guardianInputsDirty=true" value="{{ settings.get('per_pos_sl_pct', 25) }}" step="1" min="1" max="95" style="width:54px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#dc2626;" />
             </label>
             <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;">
-              <input type="checkbox" id="gdTargetEnabled" {{ 'checked' if settings.get('target_enabled', False) }} />
+              <input type="checkbox" id="gdTargetEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('target_enabled', False) }} />
               Target (₹):
-              <input type="number" id="gdTargetProfit" value="{{ settings.get('target_profit', 8000) }}" step="100" min="100" style="width:74px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#16a34a;" />
+              <input type="number" id="gdTargetProfit" oninput="window._guardianInputsDirty=true" value="{{ settings.get('target_profit', 8000) }}" step="100" min="100" style="width:74px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#16a34a;" />
             </label>
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
@@ -1533,6 +1533,6 @@
   </script>
   <script src="/static/socket.io.min.js"></script>
   <script src="/static/lightweight-charts.standalone.production.js"></script>
-  <script src="/static/dashboard.js?v=4.5"></script>
+  <script src="/static/dashboard.js?v=4.6"></script>
 </body>
 </html>

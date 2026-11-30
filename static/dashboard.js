@@ -3393,8 +3393,9 @@ function syncGuardianInputsFromState(st) {
     lblEl.textContent = `SL Rules: ${(accObj && (accObj.user_name || accObj.label)) || targetAccId}`;
   }
   const activeId = document.activeElement ? document.activeElement.id : '';
-  const slIds = ['gdMaxLoss', 'gdTrailAct', 'gdTrailGap', 'gdPerPosPct', 'gdTargetProfit'];
-  if (slIds.includes(activeId) && _lastSyncedSlAccountId === targetAccId) return;
+  const slIds = ['gdMtmSlEnabled', 'gdMaxLoss', 'gdTrailEnabled', 'gdTrailAct', 'gdTrailGap', 'gdPerPosEnabled', 'gdPerPosPct', 'gdTargetEnabled', 'gdTargetProfit'];
+  if (_lastSyncedSlAccountId === targetAccId && (window._guardianInputsDirty || slIds.includes(activeId))) return;
+  if (_lastSyncedSlAccountId !== targetAccId) window._guardianInputsDirty = false;
   _lastSyncedSlAccountId = targetAccId;
 
   if ($('gdMtmSlEnabled') && cfg.mtm_sl_enabled !== undefined) $('gdMtmSlEnabled').checked = !!cfg.mtm_sl_enabled;
@@ -3595,6 +3596,7 @@ async function refreshGuardianStatus() {
 window.refreshGuardianStatus = refreshGuardianStatus;
 
 window.saveGuardianConfig = async function() {
+  window._guardianInputsDirty = false;
   const payload = {
     account_id: currentGuardianAccountId === 'all' ? 'primary' : currentGuardianAccountId,
     mtm_sl_enabled: !!($('gdMtmSlEnabled') && $('gdMtmSlEnabled').checked),
