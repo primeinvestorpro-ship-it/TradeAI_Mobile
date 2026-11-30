@@ -270,27 +270,42 @@ class KiteClient:
         self._instruments_cache[exchange] = (now, data)
         return data
 
-    def get_nfo_option_chain(self, name, today=None):
+    def get_nfo_option_chain(self, name, today=None, exchange="NFO", target_expiry=None, return_expiries=False):
         """
-        Returns (nearest_expiry, list_of_instrument_dicts) for the given
-        index/stock `name` (e.g. "NIFTY", "CONCOR"), CE/PE only, nearest expiry >= today.
-        Always fetched from cached Kite NFO dump - tradingsymbol and lot_size are never
-        hardcoded, since NSE revises lot sizes periodically.
+        Returns (selected_expiry, list_of_instrument_dicts) for the given
+        index/stock `name` (e.g. "NIFTY", "SENSEX", "CONCOR"), CE/PE only, expiry >= today.
+        When `target_expiry` is provided (date or YYYY-MM-DD string), selects that expiry if available;
+        otherwise selects the nearest active expiry (current week/month).
+        When `return_expiries=True`, returns (selected_expiry, chain, available_expiries).
         """
         today = today or datetime.date.today()
-        instruments = self.get_instruments("NFO")
+        instruments = self.get_instruments(exchange)
         options = [
             i
             for i in instruments
             if i["name"] == name and i["instrument_type"] in ("CE", "PE") and i["expiry"] >= today
         ]
         if not options:
-            raise ValueError(f"no NFO options found for {name!r}")
+            raise ValueError(f"no {exchange} options found for {name!r}")
 
         expiries = sorted({i["expiry"] for i in options})
+        # Include all current-month expiries (plus up to next 5 expiries for weeklies/month-end transitions)
+        current_month_exps = [e for e in expiries if e.year == today.year and e.month == today.month]
+        available_expiries = current_month_exps if len(current_month_exps) >= 2 else expiries[:5]
+        if not available_expiries:
+            available_expiries = expiries[:5]
+
         selected_expiry = expiries[0]
+        if target_expiry:
+            target_str = str(target_expiry).strip()
+            for e in expiries:
+                if str(e) == target_str:
+                    selected_expiry = e
+                    break
 
         chain = [i for i in options if i["expiry"] == selected_expiry]
+        if return_expiries:
+            return selected_expiry, chain, available_expiries
         return selected_expiry, chain
 
     def get_index_instrument(self, tradingsymbol, exchange="NSE"):
@@ -300,20 +315,20 @@ class KiteClient:
                 return i
         raise ValueError(f"instrument {tradingsymbol!r} not found on {exchange}")
 
-    def get_nfo_futures_instrument(self, name, today=None):
+    def get_nfo_futures_instrument(self, name, today=None, exchange="NFO"):
         """
-        NFO FUTURES instrument for the given name (e.g. "NIFTY", "CONCOR", "AMBUJACEM").
+        NFO/BFO FUTURES instrument for the given name (e.g. "NIFTY", "SENSEX", "CONCOR").
         If the nearest contract is within `expiry_rollover_days` (default 3 days),
         automatically selects the NEXT month contract.
         """
         today = today or datetime.date.today()
-        instruments = self.get_instruments("NFO")
+        instruments = self.get_instruments(exchange)
         futures = [
             i for i in instruments
             if i["name"] == name and i["instrument_type"] == "FUT" and i["expiry"] >= today
         ]
         if not futures:
-            raise ValueError(f"no NFO futures found for {name!r}")
+            raise ValueError(f"no {exchange} futures found for {name!r}")
 
         expiries = sorted({i["expiry"] for i in futures})
         selected_expiry = expiries[0]

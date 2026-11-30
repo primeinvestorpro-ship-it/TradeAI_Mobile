@@ -42,7 +42,7 @@
         <div class="ticker-search-container" id="tickerSearchContainer">
           <div class="ticker-input-wrap argon-search-pill">
             <span class="argon-search-icon">🔍</span>
-            <input id="tickerInput" type="text" placeholder="Search NSE F&amp;O ticker (e.g. RELIANCE)..." maxlength="20"
+            <input id="tickerInput" type="text" placeholder="Search NSE / BSE F&amp;O ticker (e.g. NIFTY, SENSEX, RELIANCE)..." maxlength="20"
                    autocomplete="off" value="{{ settings.ticker or 'RELIANCE' }}" />
             <button id="btnAnalyze" class="btn btn-argon-pill" {% if not configured %}disabled title="Configure settings first"{% endif %}>
               Analyze
@@ -113,6 +113,7 @@
         <span class="argon-quick-label">⚡ Watchlist:</span>
         <button class="ticker-pill" data-symbol="NIFTY">NIFTY</button>
         <button class="ticker-pill" data-symbol="BANKNIFTY">BANKNIFTY</button>
+        <button class="ticker-pill" data-symbol="SENSEX">SENSEX</button>
         <button class="ticker-pill" data-symbol="RELIANCE">RELIANCE</button>
         <button class="ticker-pill" data-symbol="TCS">TCS</button>
         <button class="ticker-pill" data-symbol="INFY">INFY</button>
@@ -563,7 +564,10 @@
             <p id="optionChainMeta" class="muted small">—</p>
           </div>
           <div class="option-chain-badges">
-            <span id="optExpiryBadge" class="opt-tag">Expiry: —</span>
+            <select id="optExpirySelect" class="opt-tag" onchange="changeOptionChainExpiry(this.value)" title="Select Current Week or Month Expiry" style="padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">
+              <option value="">Expiry: —</option>
+            </select>
+            <span id="optExpiryBadge" class="opt-tag" style="display:none;">Expiry: —</span>
             <span id="optStepBadge" class="opt-tag">Step: —</span>
             <span id="optAtmBadge" class="opt-tag opt-tag-atm">ATM: —</span>
           </div>
@@ -1529,6 +1533,6 @@
   </script>
   <script src="/static/socket.io.min.js"></script>
   <script src="/static/lightweight-charts.standalone.production.js"></script>
-  <script src="/static/dashboard.js?v=4.3"></script>
+  <script src="/static/dashboard.js?v=4.4"></script>
 </body>
 </html>

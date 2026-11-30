@@ -381,8 +381,18 @@ function renderOptionChain(chainData) {
 
   // Metadata
   const sym = chainData.ticker || '—';
+  window._currentTicker = chainData.ticker || window._currentTicker;
   $('optionChainMeta').textContent = `${sym} · ATM Strike: ₹${chainData.atm_strike} · Step: ₹${chainData.strike_interval}`;
   $('optExpiryBadge').textContent = `Expiry: ${chainData.nearest_expiry || '—'}`;
+  const expSel = $('optExpirySelect');
+  if (expSel) {
+    const exps = (chainData.available_expiries && chainData.available_expiries.length)
+      ? chainData.available_expiries
+      : (chainData.nearest_expiry ? [chainData.nearest_expiry] : []);
+    expSel.innerHTML = exps.map((e, idx) =>
+      `<option value="${e}" ${e === chainData.nearest_expiry ? 'selected' : ''}>Exp: ${e}${idx === 0 ? ' (Current)' : ''}</option>`
+    ).join('');
+  }
   $('optStepBadge').textContent = `Step: ₹${chainData.strike_interval || '—'}`;
   $('optAtmBadge').textContent = `ATM: ₹${chainData.atm_strike || '—'}`;
 
@@ -538,13 +548,23 @@ function _syncManualOptAccountSelector(accounts) {
 
 // Refresh option chain live data
 function refreshOptionChainLive() {
-  const sym = (window._currentTicker || '').trim();
+  const sym = (window._currentTicker || ($('tickerInput') ? $('tickerInput').value : '') || '').trim();
   if (!sym) { alert('No ticker selected. Run analysis first.'); return; }
-  fetch(`/api/option_chain?ticker=${encodeURIComponent(sym)}&force=1`)
+  const exp = ($('optExpirySelect') && $('optExpirySelect').value) ? `&expiry=${encodeURIComponent($('optExpirySelect').value)}` : '';
+  fetch(`/api/option_chain?ticker=${encodeURIComponent(sym)}&force=1${exp}`)
     .then(r => r.json())
     .then(d => { if (d.ok && d.option_chain) renderOptionChain(d.option_chain); })
     .catch(() => {});
 }
+
+window.changeOptionChainExpiry = function(expiryStr) {
+  const sym = (window._currentTicker || ($('tickerInput') ? $('tickerInput').value : '') || '').trim();
+  if (!sym || !expiryStr) return;
+  fetch(`/api/option_chain?ticker=${encodeURIComponent(sym)}&expiry=${encodeURIComponent(expiryStr)}&force=1`)
+    .then(r => r.json())
+    .then(d => { if (d.ok && d.option_chain) renderOptionChain(d.option_chain); })
+    .catch(() => {});
+};
 
 // Pending order state
 let _pendingManualOpt = null;

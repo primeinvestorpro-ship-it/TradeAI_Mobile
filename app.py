@@ -827,12 +827,18 @@ def option_chain_endpoint():
     """
     settings = load_settings()
     req_ticker = (request.args.get("ticker") or "").strip().upper()
+    req_expiry = (request.args.get("expiry") or "").strip() or None
     ticker = req_ticker or settings.get("ticker", "RELIANCE")
 
     with STATE_LOCK:
         kite_client = STATE["kite_client"]
         last_opt = STATE.get("last_option_chain")
-        if last_opt and last_opt.get("ticker") == ticker and not request.args.get("force"):
+        if (
+            last_opt
+            and last_opt.get("ticker") == ticker
+            and (not req_expiry or last_opt.get("nearest_expiry") == req_expiry)
+            and not request.args.get("force")
+        ):
             return jsonify({"ok": True, "option_chain": last_opt})
 
     if not kite_client:
@@ -844,6 +850,7 @@ def option_chain_endpoint():
             ticker=ticker,
             settings=settings,
             log=_make_log(),
+            target_expiry=req_expiry,
         )
         if not chain_data:
             return jsonify({"ok": False, "error": f"option chain unavailable for {ticker}"}), 404
@@ -1420,10 +1427,14 @@ def option_manual_order():
         acc_cfg = STATE["accounts"].get(acc_id, {})
     label = acc_cfg.get("label", acc_id)
 
+    deriv_exch, _ = futures_engine.resolve_exchanges(ticker or tradingsymbol)
+    if tradingsymbol.startswith("SENSEX") or tradingsymbol.startswith("BANKEX"):
+        deriv_exch = "BFO"
+
     try:
         res = client.place_market_order(
             tradingsymbol=tradingsymbol,
-            exchange="NFO",
+            exchange=deriv_exch,
             transaction_type=transaction_type,
             quantity=quantity,
             product="MIS",
@@ -1436,7 +1447,7 @@ def option_manual_order():
             try:
                 g.register_order(
                     tradingsymbol=tradingsymbol,
-                    exchange="NFO",
+                    exchange=deriv_exch,
                     transaction_type=transaction_type,
                     quantity=quantity,
                     product="MIS",

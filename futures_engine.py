@@ -98,6 +98,9 @@ INDEX_DERIVATIVE_TO_SPOT = {
     "NIFTY MID SELECT": "NIFTY MID SELECT",
     "NIFTYNXT50": "NIFTY NEXT 50",
     "NIFTY NEXT 50": "NIFTY NEXT 50",
+    "SENSEX": "SENSEX",
+    "BSESENSEX": "SENSEX",
+    "BANKEX": "BANKEX",
 }
 
 INDEX_SPOT_TO_DERIVATIVE = {
@@ -106,7 +109,19 @@ INDEX_SPOT_TO_DERIVATIVE = {
     "NIFTY FIN SERVICE": "FINNIFTY",
     "NIFTY MID SELECT": "MIDCPNIFTY",
     "NIFTY NEXT 50": "NIFTYNXT50",
+    "SENSEX": "SENSEX",
+    "BANKEX": "BANKEX",
 }
+
+BSE_BFO_INDICES = {"SENSEX", "BANKEX"}
+
+
+def resolve_exchanges(ticker: str) -> tuple[str, str]:
+    """Returns (derivative_exchange, spot_exchange) for the given ticker."""
+    deriv = resolve_derivative_name(ticker)
+    if deriv in BSE_BFO_INDICES:
+        return "BFO", "BSE"
+    return "NFO", "NSE"
 
 
 def resolve_spot_tradingsymbol(ticker: str) -> str:
@@ -128,15 +143,16 @@ def resolve_derivative_name(ticker: str) -> str:
 
 def get_spot_instrument(kite_client, ticker: str) -> dict:
     """
-    Finds the NSE spot instrument for a stock (e.g. RELIANCE) or index (e.g. NIFTY 50).
+    Finds the NSE/BSE spot instrument for a stock (e.g. RELIANCE) or index (e.g. NIFTY 50, SENSEX).
     Handles index segment differences where segment may be 'INDICES'.
     """
     spot_symbol = resolve_spot_tradingsymbol(ticker)
     norm_ticker = (ticker or "").strip().upper()
+    _, spot_exchange = resolve_exchanges(ticker)
     spot_instruments = (
-        kite_client.get_instruments("NSE")
+        kite_client.get_instruments(spot_exchange)
         if isinstance(getattr(kite_client, "_instruments_cache", None), dict)
-        else kite_client.kite.instruments("NSE")
+        else kite_client.kite.instruments(spot_exchange)
     )
 
     # Priority 1: Exact match on resolved spot tradingsymbol
@@ -158,7 +174,7 @@ def get_spot_instrument(kite_client, ticker: str) -> dict:
         if (seg == "INDICES" or itype == "INDEX") and (norm_ticker in ts or norm_ticker in name):
             return i
 
-    raise ValueError(f"Could not find NSE spot instrument for {ticker!r}")
+    raise ValueError(f"Could not find {spot_exchange} spot instrument for {ticker!r}")
 
 
 # ---------------------------------------------------------------------------
@@ -167,16 +183,15 @@ def get_spot_instrument(kite_client, ticker: str) -> dict:
 
 def build_futures_universe(kite_client, ticker: str, exchange: str, log=print) -> dict:
     """
-    Fetches the nearest-expiry NSE futures contract for the given stock or index ticker.
+    Fetches the nearest-expiry NSE/BSE futures contract for the given stock or index ticker.
     Returns a universe dict analogous to algo_ai's build_option_universe().
     """
-    log(f"[engine] Building futures universe for {ticker} ({exchange})...")
-
-    # Derivative name in NFO (e.g. "NIFTY" for "NIFTY 50", "RELIANCE" for "RELIANCE")
     derivative_name = resolve_derivative_name(ticker)
+    deriv_exchange, spot_exchange = resolve_exchanges(ticker)
+    log(f"[engine] Building futures universe for {ticker} ({deriv_exchange}/{spot_exchange})...")
 
-    # Nearest-expiry futures instrument from NSE F&O
-    futures_instrument = kite_client.get_nfo_futures_instrument(derivative_name)
+    # Nearest-expiry futures instrument from NFO/BFO
+    futures_instrument = kite_client.get_nfo_futures_instrument(derivative_name, exchange=deriv_exchange)
     futures_token = futures_instrument["instrument_token"]
     futures_tradingsymbol = futures_instrument["tradingsymbol"]
     lot_size = futures_instrument["lot_size"]
@@ -184,13 +199,13 @@ def build_futures_universe(kite_client, ticker: str, exchange: str, log=print) -
 
     log(f"[engine] Futures: {futures_tradingsymbol} expiry={nearest_expiry} lot_size={lot_size}")
 
-    # Spot instrument for the underlying (stock or index) on NSE
+    # Spot instrument for the underlying (stock or index) on NSE/BSE
     spot_instrument = get_spot_instrument(kite_client, ticker)
     spot_token = spot_instrument["instrument_token"]
     spot_tradingsymbol = spot_instrument["tradingsymbol"]
 
     # Initial quote for spot price
-    quote_key = f"NSE:{spot_tradingsymbol}"
+    quote_key = f"{spot_exchange}:{spot_tradingsymbol}"
     quote_res = kite_client.get_quote([quote_key])
     initial_quote = quote_res.get(quote_key)
     if not initial_quote:
@@ -223,10 +238,12 @@ def build_futures_universe(kite_client, ticker: str, exchange: str, log=print) -
 _FUTURES_SYMBOLS_CACHE = {"timestamp": 0.0, "data": []}
 
 DEFAULT_NSE_FNO_SYMBOLS = [
-    {"symbol": "NIFTY", "name": "NIFTY 50", "lot_size": 65},
-    {"symbol": "BANKNIFTY", "name": "NIFTY BANK", "lot_size": 30},
-    {"symbol": "FINNIFTY", "name": "NIFTY FIN SERVICE", "lot_size": 65},
-    {"symbol": "MIDCPNIFTY", "name": "NIFTY MID SELECT", "lot_size": 120},
+    {"symbol": "NIFTY", "name": "NIFTY 50", "lot_size": 65, "exchange": "NFO"},
+    {"symbol": "BANKNIFTY", "name": "NIFTY BANK", "lot_size": 30, "exchange": "NFO"},
+    {"symbol": "FINNIFTY", "name": "NIFTY FIN SERVICE", "lot_size": 65, "exchange": "NFO"},
+    {"symbol": "MIDCPNIFTY", "name": "NIFTY MID SELECT", "lot_size": 120, "exchange": "NFO"},
+    {"symbol": "SENSEX", "name": "BSE SENSEX", "lot_size": 20, "exchange": "BFO"},
+    {"symbol": "BANKEX", "name": "BSE BANKEX", "lot_size": 30, "exchange": "BFO"},
     {"symbol": "RELIANCE", "name": "RELIANCE", "lot_size": 250},
     {"symbol": "TCS", "name": "TCS", "lot_size": 175},
     {"symbol": "INFY", "name": "INFY", "lot_size": 400},
@@ -365,7 +382,60 @@ def get_active_futures_symbols(kite_client=None, query=None, max_lot_size=None):
                         "tradingsymbol": chosen["tradingsymbol"],
                         "expiry": str(chosen["expiry"]),
                         "lot_size": chosen["lot_size"],
+                        "exchange": "NFO",
                     })
+                # Also include BFO indices (SENSEX, BANKEX) & any NFO index options not in FUT
+                existing_syms = {s["symbol"] for s in symbols}
+                try:
+                    bfo_instruments = (
+                        kite_client.get_instruments("BFO")
+                        if isinstance(getattr(kite_client, "_instruments_cache", None), dict)
+                        else kite_client.kite.instruments("BFO")
+                    )
+                    for idx_name in ("SENSEX", "BANKEX"):
+                        idx_opts = [
+                            i for i in bfo_instruments
+                            if i["name"] == idx_name and i["instrument_type"] in ("CE", "PE") and i["expiry"] >= today
+                        ]
+                        if idx_opts:
+                            idx_opts.sort(key=lambda x: x["expiry"])
+                            symbols.insert(0, {
+                                "symbol": idx_name,
+                                "name": f"BSE {idx_name}",
+                                "tradingsymbol": f"BFO:{idx_name} ({idx_opts[0]['expiry']})",
+                                "expiry": str(idx_opts[0]["expiry"]),
+                                "lot_size": idx_opts[0]["lot_size"],
+                                "exchange": "BFO",
+                            })
+                            existing_syms.add(idx_name)
+                except Exception:
+                    for idx_name, idx_lot in (("SENSEX", 20), ("BANKEX", 30)):
+                        if idx_name not in existing_syms:
+                            symbols.insert(0, {
+                                "symbol": idx_name,
+                                "name": f"BSE {idx_name}",
+                                "tradingsymbol": f"BFO:{idx_name} INDEX",
+                                "expiry": "",
+                                "lot_size": idx_lot,
+                                "exchange": "BFO",
+                            })
+                            existing_syms.add(idx_name)
+                for idx_name, idx_lot in (("FINNIFTY", 65), ("MIDCPNIFTY", 120)):
+                    if idx_name not in existing_syms:
+                        nfo_opts = [
+                            i for i in instruments
+                            if i["name"] == idx_name and i["instrument_type"] in ("CE", "PE") and i["expiry"] >= today
+                        ]
+                        if nfo_opts:
+                            nfo_opts.sort(key=lambda x: x["expiry"])
+                            symbols.insert(0, {
+                                "symbol": idx_name,
+                                "name": idx_name,
+                                "tradingsymbol": f"NFO:{idx_name} ({nfo_opts[0]['expiry']})",
+                                "expiry": str(nfo_opts[0]["expiry"]),
+                                "lot_size": nfo_opts[0]["lot_size"],
+                                "exchange": "NFO",
+                            })
                 _FUTURES_SYMBOLS_CACHE["data"] = symbols
                 _FUTURES_SYMBOLS_CACHE["timestamp"] = now
             except Exception:
@@ -410,17 +480,11 @@ def _setup_universe_and_ticker(kite_client, settings, log, on_event, on_tick) ->
 # Option Chain Data Gathering (ATM +/- 5 strikes)
 # ---------------------------------------------------------------------------
 
-def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, settings: dict = None, log=print) -> dict:
+def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, settings: dict = None, log=print, target_expiry: str = None) -> dict:
     """
-    Fetches the nearest-expiry NFO option chain for ticker (stock or index),
+    Fetches the NFO/BFO option chain for ticker (stock or index, including SENSEX/BANKEX),
     determines strike interval, ATM strike, and 11 strikes (ATM +/- 5 strikes).
-    Collects live OI, volume, and LTP for CE & PE, and calculates:
-      - PCR and Proximity-weighted PCR
-      - Resistance Wall (highest CE OI above ATM)
-      - Support Wall (highest PE OI below ATM)
-      - Directional move probabilities
-      - ATM Call, Put, and Straddle (Net) premiums with required moves
-      - Structured 11-row table for web dashboard and markdown reports.
+    Supports selecting any current week or current month expiry via `target_expiry`.
     """
     settings = settings or {}
     pcr_threshold = settings.get("pcr_threshold", 0.15)
@@ -428,18 +492,29 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
 
     spot_symbol = resolve_spot_tradingsymbol(ticker)
     deriv_name = resolve_derivative_name(ticker)
+    deriv_exch, spot_exch = resolve_exchanges(ticker)
 
     if not spot_price or spot_price <= 0:
         try:
-            q = kite_client.get_quote([f"NSE:{spot_symbol}"])
-            spot_price = q[f"NSE:{spot_symbol}"]["last_price"]
+            q = kite_client.get_quote([f"{spot_exch}:{spot_symbol}"])
+            spot_price = q[f"{spot_exch}:{spot_symbol}"]["last_price"]
         except Exception:
             spot_price = 0.0
 
     try:
-        nearest_expiry, chain = kite_client.get_nfo_option_chain(deriv_name)
+        oc_res = kite_client.get_nfo_option_chain(
+            deriv_name,
+            exchange=deriv_exch,
+            target_expiry=target_expiry,
+            return_expiries=True,
+        )
+        if len(oc_res) == 3:
+            nearest_expiry, chain, available_expiries = oc_res
+        else:
+            nearest_expiry, chain = oc_res
+            available_expiries = [nearest_expiry]
     except Exception as exc:  # noqa: BLE001
-        log(f"[engine] get_nfo_option_chain failed for {deriv_name}: {exc!r}")
+        log(f"[engine] get_nfo_option_chain ({deriv_exch}) failed for {deriv_name}: {exc!r}")
         return None
 
     if not chain or not spot_price or spot_price <= 0:
@@ -475,7 +550,7 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
 
     ticks = kite_client.get_all_ticks() if hasattr(kite_client, "get_all_ticks") else {}
     missing_symbols = [
-        f"NFO:{token_meta[t][2]}"
+        f"{deriv_exch}:{token_meta[t][2]}"
         for t in tokens
         if t not in ticks or ticks[t].get("oi") is None
     ]
@@ -499,7 +574,7 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
             strike_vol_data[s][opt_type] = tick.get("volume_traded") or 0
             strike_ltp_data[s][opt_type] = tick.get("last_price") or 0.0
         else:
-            q = fallback_quotes.get(f"NFO:{tradingsymbol}") or {}
+            q = fallback_quotes.get(f"{deriv_exch}:{tradingsymbol}") or {}
             strike_oi_data[s][opt_type] = q.get("oi") or 0
             strike_vol_data[s][opt_type] = q.get("volume") or 0
             strike_ltp_data[s][opt_type] = q.get("last_price") or 0.0
@@ -559,27 +634,34 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
     premium_result = option_signal.compute_premiums(ce_ltp, pe_ltp, profit_margin_factor=profit_margin_factor)
 
     rows = []
+    lot_size = next((int(i.get("lot_size") or 1) for i in chain if i.get("lot_size")), 1)
     for s in target_strikes:
         ce_oi = strike_oi_data.get(s, {}).get("CE", 0)
         ce_vol = strike_vol_data.get(s, {}).get("CE", 0)
         ce_price = strike_ltp_data.get(s, {}).get("CE", 0.0)
+        ce_instr = instruments_by_strike.get(s, {}).get("CE") or {}
         pe_oi = strike_oi_data.get(s, {}).get("PE", 0)
         pe_vol = strike_vol_data.get(s, {}).get("PE", 0)
         pe_price = strike_ltp_data.get(s, {}).get("PE", 0.0)
+        pe_instr = instruments_by_strike.get(s, {}).get("PE") or {}
         rows.append({
             "strike": s,
             "is_atm": (s == atm_strike),
             "is_resistance": (s == res_strike),
             "is_support": (s == sup_strike),
-            "ce": {"oi": ce_oi, "volume": ce_vol, "ltp": ce_price},
-            "pe": {"oi": pe_oi, "volume": pe_vol, "ltp": pe_price},
+            "ce": {"oi": ce_oi, "volume": ce_vol, "ltp": ce_price, "tradingsymbol": ce_instr.get("tradingsymbol", "")},
+            "pe": {"oi": pe_oi, "volume": pe_vol, "ltp": pe_price, "tradingsymbol": pe_instr.get("tradingsymbol", "")},
         })
 
     return {
         "ticker": ticker.upper(),
+        "exchange": deriv_exch,
+        "spot_exchange": spot_exch,
         "spot_symbol": spot_symbol,
         "derivative_name": deriv_name,
+        "lot_size": lot_size,
         "nearest_expiry": str(nearest_expiry),
+        "available_expiries": [str(e) for e in available_expiries],
         "strike_interval": strike_interval,
         "atm_strike": atm_strike,
         "spot_price": spot_price,
