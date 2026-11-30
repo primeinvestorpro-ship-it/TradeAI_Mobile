@@ -633,7 +633,7 @@
               <input id="manualOptLots" type="number" min="1" max="100" value="1"
                 style="width:60px;padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f1f5f9;font-size:13px;font-weight:700;text-align:center;">
               <label style="font-size:12px;color:#94a3b8;font-weight:600;">Account:</label>
-              <select id="manualOptAccount"
+              <select id="manualOptAccount" onchange="window._selectedManualOptAccount = this.value;"
                 style="padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f1f5f9;font-size:12px;">
                 <option value="primary">Ramesh (Primary)</option>
               </select>
@@ -1533,6 +1533,6 @@
   </script>
   <script src="/static/socket.io.min.js"></script>
   <script src="/static/lightweight-charts.standalone.production.js"></script>
-  <script src="/static/dashboard.js?v=4.4"></script>
+  <script src="/static/dashboard.js?v=4.5"></script>
 </body>
 </html>

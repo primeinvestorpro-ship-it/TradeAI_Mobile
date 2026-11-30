@@ -480,7 +480,7 @@ def _setup_universe_and_ticker(kite_client, settings, log, on_event, on_tick) ->
 # Option Chain Data Gathering (ATM +/- 5 strikes)
 # ---------------------------------------------------------------------------
 
-def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, settings: dict = None, log=print, target_expiry: str = None) -> dict:
+def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, settings: dict = None, log=print, target_expiry: str = None, force_live: bool = False) -> dict:
     """
     Fetches the NFO/BFO option chain for ticker (stock or index, including SENSEX/BANKEX),
     determines strike interval, ATM strike, and 11 strikes (ATM +/- 5 strikes).
@@ -548,11 +548,11 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
                 tokens.append(t)
                 token_meta[t] = (s, opt_type, instr["tradingsymbol"])
 
-    ticks = kite_client.get_all_ticks() if hasattr(kite_client, "get_all_ticks") else {}
+    ticks = {} if force_live else (kite_client.get_all_ticks() if hasattr(kite_client, "get_all_ticks") else {})
     missing_symbols = [
         f"{deriv_exch}:{token_meta[t][2]}"
         for t in tokens
-        if t not in ticks or ticks[t].get("oi") is None
+        if force_live or t not in ticks or ticks[t].get("oi") is None
     ]
 
     fallback_quotes = {}

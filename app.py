@@ -851,6 +851,7 @@ def option_chain_endpoint():
             settings=settings,
             log=_make_log(),
             target_expiry=req_expiry,
+            force_live=bool(request.args.get("force")),
         )
         if not chain_data:
             return jsonify({"ok": False, "error": f"option chain unavailable for {ticker}"}), 404
@@ -1420,6 +1421,14 @@ def option_manual_order():
     client, g = _get_guardian_for_account(acc_id)
     if not client:
         return jsonify({"ok": False, "error": f"Account [{acc_id}] is not logged in. Please login first."}), 400
+
+    # Sync client's dry_run flag with current account settings so Live/Dry Run is always accurate
+    try:
+        latest_acc_settings = account_manager.make_account_settings_loader(acc_id, load_settings)()
+        if "dry_run" in latest_acc_settings:
+            client.settings["dry_run"] = bool(latest_acc_settings["dry_run"])
+    except Exception:
+        pass
 
     log = _make_log()
     acc_cfg = {}

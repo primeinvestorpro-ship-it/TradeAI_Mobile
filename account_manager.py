@@ -185,6 +185,8 @@ def make_account_settings_loader(account_id: str, global_settings_loader: Callab
                 base["kite_api_key"] = acc["api_key"]
             if not base.get("kite_api_secret") and acc and acc.get("api_secret"):
                 base["kite_api_secret"] = acc["api_secret"]
+            if "dry_run" not in base and acc and "dry_run" in acc:
+                base["dry_run"] = acc["dry_run"]
             return base
         if acc:
             base["kite_api_key"] = acc.get("api_key", "")

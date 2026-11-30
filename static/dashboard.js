@@ -449,12 +449,10 @@ function renderOptionChain(chainData) {
   window._lastOptionChainData = chainData;
   const tbody = $('optionChainTableBody');
 
-  // Populate account selector with active accounts
+  // Preserve selected account when re-rendering option chain
   const accSel = $('manualOptAccount');
   if (accSel && window._accountList && window._accountList.length) {
-    accSel.innerHTML = window._accountList.map(a =>
-      `<option value="${a.id}">${a.label || a.id}</option>`
-    ).join('');
+    _syncManualOptAccountSelector(window._accountList);
   }
 
   if (chainData.rows && chainData.rows.length) {
@@ -536,14 +534,21 @@ function loadOptionChain(ticker) {
 }
 
 /* ── Manual Option Order Panel ───────────────────────────────── */
-// Called from account pills render to populate account selector
+// Called from account pills render to populate account selector without losing selection
 function _syncManualOptAccountSelector(accounts) {
   window._accountList = accounts || [];
   const sel = $('manualOptAccount');
-  if (!sel || !accounts) return;
+  if (!sel || !accounts || !accounts.length) return;
+  const prev = window._selectedManualOptAccount || sel.value;
   sel.innerHTML = accounts.map(a =>
     `<option value="${a.id}">${a.label || a.id}</option>`
   ).join('');
+  if (prev && accounts.some(a => a.id === prev)) {
+    sel.value = prev;
+    window._selectedManualOptAccount = prev;
+  } else {
+    window._selectedManualOptAccount = sel.value;
+  }
 }
 
 // Refresh option chain live data
@@ -556,6 +561,14 @@ function refreshOptionChainLive() {
     .then(d => { if (d.ok && d.option_chain) renderOptionChain(d.option_chain); })
     .catch(() => {});
 }
+
+// Auto-refresh live option chain strikes every 5s when card is visible
+setInterval(() => {
+  const card = $('optionChainCard');
+  if (card && !card.classList.contains('hidden') && window._currentTicker) {
+    refreshOptionChainLive();
+  }
+}, 5000);
 
 window.changeOptionChainExpiry = function(expiryStr) {
   const sym = (window._currentTicker || ($('tickerInput') ? $('tickerInput').value : '') || '').trim();
