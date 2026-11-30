@@ -294,3 +294,79 @@ def test_reentry_fifo_open_entry_price_ignores_prior_closed_trades():
     assert st["current_mtm"] == -22.75
     assert st["trailing_active"] is False  # Must NOT falsely trigger trailing SL!
     assert pos["sl_price"] == round(235.25 * 0.5, 2)
+
+
+def test_runner_target_autosteps_and_partial_books():
+    client = MockKiteClient(dry_run=False)
+    client.kite.instruments = lambda exch: [{"tradingsymbol": "NIFTY26D0125950PE", "lot_size": 65}]
+    settings = {
+        "dry_run": False,
+        "mtm_sl_enabled": True,
+        "max_loss": 8000.0,
+        "trailing_sl_enabled": True,
+        "trailing_activation": 4000.0,
+        "trailing_gap": 1500.0,
+        "per_pos_sl_enabled": False,
+        "target_enabled": True,
+        "target_profit": 10000.0,
+        "runner_target_enabled": True,
+        "partial_book_enabled": True,
+        "wick_filter_enabled": False,
+    }
+    # Long 650 qty (10 lots) @ 100 -> LTP 116 => +10,400 MTM (>= 10,000 target)
+    pos = {
+        "tradingsymbol": "NIFTY26D0125950PE",
+        "exchange": "NFO",
+        "product": "MIS",
+        "quantity": 650,
+        "average_price": 100.0,
+        "last_price": 116.0,
+        "pnl": 10400.0,
+    }
+    client.kite.net_positions = [pos]
+    guardian = PositionGuardian(kite_client=client, settings_loader=lambda: settings, log=lambda m: None)
+
+    st1 = guardian.poll_once()
+    assert st1["trailing_active"] is True
+    assert st1["trailing_sl_level"] >= 8500.0
+    assert st1["effective_target"] == 15000.0
+    assert st1["partial_booked"] is True
+    # 50% of 10 lots = 5 lots = 325 qty booked, 325 qty left running!
+    assert len(client.kite.orders_placed) == 1
+    assert client.kite.orders_placed[0]["quantity"] == 325
+    assert client.kite.orders_placed[0]["transaction_type"] == "SELL"
+
+
+def test_wick_filter_requires_two_polls_for_mild_breach():
+    client = MockKiteClient(dry_run=False)
+    settings = {
+        "dry_run": False,
+        "mtm_sl_enabled": True,
+        "max_loss": 5000.0,
+        "trailing_sl_enabled": True,
+        "trailing_activation": 2000.0,
+        "trailing_gap": 1000.0,
+        "per_pos_sl_enabled": False,
+        "wick_filter_enabled": True,
+    }
+    pos = {
+        "tradingsymbol": "NIFTY26D0125950PE",
+        "exchange": "NFO",
+        "product": "MIS",
+        "quantity": 100,
+        "average_price": 100.0,
+        "last_price": 130.0,  # +3000 MTM -> floor = +2000
+        "pnl": 3000.0,
+    }
+    client.kite.net_positions = [pos]
+    guardian = PositionGuardian(kite_client=client, settings_loader=lambda: settings, log=lambda m: None)
+
+    guardian.poll_once()
+    # Mild wick to +1900 (below 2000, above 2000 - 500 = 1500) -> 1st poll should NOT exit
+    pos["last_price"] = 119.0
+    guardian.poll_once()
+    assert len(client.kite.orders_placed) == 0
+
+    # 2nd consecutive poll still <= 2000 -> NOW exits
+    guardian.poll_once()
+    assert len(client.kite.orders_placed) == 1

@@ -33,6 +33,9 @@ DEFAULT_GUARDIAN_CONFIG: Dict[str, Any] = {
     "per_pos_sl_pct": 25.0,
     "target_enabled": False,
     "target_profit": 8000.0,
+    "runner_target_enabled": True,
+    "partial_book_enabled": False,
+    "wick_filter_enabled": False,
 }
 
 
@@ -117,6 +120,9 @@ class PositionGuardian:
         self._last_error: Optional[str] = None
         self._history_events: List[Dict[str, Any]] = []
         self._fifo_entry_cache: Dict[tuple, float] = {}
+        self._dynamic_target: Optional[float] = None
+        self._partial_booked: bool = False
+        self._trail_breach_count: int = 0
 
     # ── Lifecycle ─────────────────────────────────────────────────────────────
 
@@ -184,12 +190,21 @@ class PositionGuardian:
                 cfg["target_profit"] = abs(float(settings["target_profit"]))
             except (TypeError, ValueError):
                 pass
+        if "runner_target_enabled" in settings:
+            cfg["runner_target_enabled"] = bool(settings["runner_target_enabled"])
+        if "partial_book_enabled" in settings:
+            cfg["partial_book_enabled"] = bool(settings["partial_book_enabled"])
+        if "wick_filter_enabled" in settings:
+            cfg["wick_filter_enabled"] = bool(settings["wick_filter_enabled"])
         cfg["dry_run"] = bool(settings.get("dry_run", True))
         return cfg
 
     def update_config(self, updates: Dict[str, Any]) -> Dict[str, Any]:
         settings = self.settings_loader() or {}
-        for bool_k in ("mtm_sl_enabled", "trailing_sl_enabled", "per_pos_sl_enabled", "target_enabled"):
+        for bool_k in (
+            "mtm_sl_enabled", "trailing_sl_enabled", "per_pos_sl_enabled",
+            "target_enabled", "runner_target_enabled", "partial_book_enabled", "wick_filter_enabled",
+        ):
             if bool_k in updates:
                 settings[bool_k] = bool(updates[bool_k])
                 if bool_k == "mtm_sl_enabled":
@@ -200,6 +215,8 @@ class PositionGuardian:
                     settings[num_k] = float(updates[num_k])
                 except (TypeError, ValueError):
                     pass
+                if num_k == "target_profit":
+                    self._dynamic_target = None
 
         if self.settings_saver:
             self.settings_saver(settings)
@@ -485,6 +502,9 @@ class PositionGuardian:
                 self._peak_mtm = 0.0
                 self._trailing_active = False
                 self._trailing_sl_level = None
+                self._dynamic_target = None
+                self._partial_booked = False
+                self._trail_breach_count = 0
                 self._pos_peaks.clear()
             else:
                 # Update peak MTM
@@ -515,13 +535,22 @@ class PositionGuardian:
                             "reason": f"{p['tradingsymbol']} hit {p['pnl_pct']:.1f}% SL (limit -{cfg['per_pos_sl_pct']:.1f}%, P&L ₹{p['pnl']:,.2f})",
                         })
 
-                # Check Trailing SL Hit (Combined)
+                # Check Trailing SL Hit (Combined) with optional 2-poll Wick Filter
                 if cfg["trailing_sl_enabled"] and self._trailing_active and self._trailing_sl_level is not None:
                     if current_mtm <= self._trailing_sl_level:
-                        triggers_to_execute.append({
-                            "type": "TRAILING_SL_HIT",
-                            "reason": f"MTM Trailing SL Hit! Current MTM ₹{current_mtm:,.2f} <= Trailing Floor ₹{self._trailing_sl_level:,.2f} (Peak was ₹{self._peak_mtm:,.2f})",
-                        })
+                        hard_breach = current_mtm <= (self._trailing_sl_level - 0.5 * cfg["trailing_gap"])
+                        if cfg.get("wick_filter_enabled") and not hard_breach:
+                            self._trail_breach_count += 1
+                            fire_trail = self._trail_breach_count >= 2
+                        else:
+                            fire_trail = True
+                        if fire_trail:
+                            triggers_to_execute.append({
+                                "type": "TRAILING_SL_HIT",
+                                "reason": f"MTM Trailing SL Hit! Current MTM ₹{current_mtm:,.2f} <= Trailing Floor ₹{self._trailing_sl_level:,.2f} (Peak was ₹{self._peak_mtm:,.2f})",
+                            })
+                    else:
+                        self._trail_breach_count = 0
 
                 # Check Combined MTM Max Loss SL Hit
                 if cfg["mtm_sl_enabled"] and current_mtm <= -abs(cfg["max_loss"]):
@@ -530,17 +559,42 @@ class PositionGuardian:
                         "reason": f"MTM Stop Loss Hit! Current MTM ₹{current_mtm:,.2f} <= -₹{abs(cfg['max_loss']):,.2f}",
                     })
 
-                # Check Combined MTM Target Profit
-                if cfg["target_enabled"] and current_mtm >= abs(cfg["target_profit"]):
-                    triggers_to_execute.append({
-                        "type": "TARGET_PROFIT_HIT",
-                        "reason": f"MTM Target Hit! Current MTM ₹{current_mtm:,.2f} >= +₹{abs(cfg['target_profit']):,.2f}",
-                    })
+                # Check Combined MTM Target Profit (Runner Auto-Step vs Hard Exit)
+                if cfg["target_enabled"]:
+                    active_target = self._dynamic_target if self._dynamic_target is not None else abs(cfg["target_profit"])
+                    if current_mtm >= active_target:
+                        if cfg.get("runner_target_enabled") and cfg["trailing_sl_enabled"]:
+                            # Lock ~85-90% of reached target via Trailing SL, and auto-step Target higher
+                            self._trailing_active = True
+                            lock_floor = round(max(active_target - cfg["trailing_gap"], active_target * 0.8), 2)
+                            if self._trailing_sl_level is None or lock_floor > self._trailing_sl_level:
+                                self._trailing_sl_level = lock_floor
+                            step_inc = max(round(abs(cfg["target_profit"]) * 0.5, -2), 2000.0)
+                            next_target = round(active_target + step_inc, 2)
+                            self._dynamic_target = next_target
+                            self._record_event(
+                                "TARGET_STEPPED",
+                                f"🎯 Target ₹{active_target:,.0f} hit! Locked SL @ +₹{self._trailing_sl_level:,.0f} · Next Target → ₹{next_target:,.0f}",
+                            )
+                            if cfg.get("partial_book_enabled") and not self._partial_booked:
+                                self._partial_booked = True
+                                triggers_to_execute.append({
+                                    "type": "PARTIAL_BOOK_50",
+                                    "positions": list(open_positions),
+                                    "reason": f"Partial 50% profit booked at Target ₹{active_target:,.0f} (remaining 50% running)",
+                                })
+                        else:
+                            triggers_to_execute.append({
+                                "type": "TARGET_PROFIT_HIT",
+                                "reason": f"MTM Target Hit! Current MTM ₹{current_mtm:,.2f} >= +₹{active_target:,.2f}",
+                            })
 
         # 4. Execute square-offs outside lock
         for trig in triggers_to_execute:
             if trig["type"] == "PER_POSITION_SL":
                 self.square_off_position(trig["position"], reason=trig["reason"])
+            elif trig["type"] == "PARTIAL_BOOK_50":
+                self.partial_book_positions(trig["positions"], fraction=0.5, reason=trig["reason"])
             else:
                 self.square_off_all(reason=trig["reason"], trigger_type=trig["type"])
                 break  # All positions squared off
@@ -666,6 +720,65 @@ class PositionGuardian:
                 pass
         return {"ok": True, "exited": len(results), "results": results}
 
+    def _get_lot_size_for_symbol(self, sym: str, exch: str) -> int:
+        try:
+            instruments = self.kite_client.get_instruments(exch)
+            for i in instruments:
+                if i.get("tradingsymbol") == sym and i.get("lot_size"):
+                    return max(1, int(i["lot_size"]))
+        except Exception:
+            pass
+        return 1
+
+    def partial_book_positions(self, positions: List[Dict[str, Any]], fraction: float = 0.5, reason: str = "PARTIAL_BOOK_50") -> List[Dict[str, Any]]:
+        """Books `fraction` (e.g. 50%) of each open position, snapped to lot size, leaving the rest as a runner."""
+        results = []
+        for p in positions:
+            sym = p["tradingsymbol"]
+            exch = p["exchange"]
+            prod = p["product"]
+            qty = int(p.get("quantity") or 0)
+            if qty == 0:
+                continue
+            abs_qty = abs(qty)
+            lot_sz = self._get_lot_size_for_symbol(sym, exch)
+            if lot_sz > 1:
+                total_lots = abs_qty // lot_sz
+                book_lots = total_lots // 2
+                book_qty = book_lots * lot_sz
+            else:
+                book_qty = int(abs_qty * fraction)
+            if book_qty <= 0 or book_qty >= abs_qty:
+                self.log(f"[guardian] {sym} single lot ({abs_qty}) — keeping 100% as runner.")
+                continue
+            exit_side = "SELL" if qty > 0 else "BUY"
+            try:
+                if p.get("simulated"):
+                    sim_key = f"{exch}:{sym}:{prod}"
+                    with self._lock:
+                        sp = self._sim_positions.get(sim_key)
+                        if sp:
+                            sp["quantity"] = qty - book_qty if qty > 0 else qty + book_qty
+                    res = {"dry_run": True, "partial_book": True, "tradingsymbol": sym, "quantity": book_qty, "side": exit_side}
+                else:
+                    actual_qty = self.kite_client.get_actual_position_qty(sym, exchange=exch, product=prod, expected_qty=qty)
+                    if actual_qty == 0 or abs(int(actual_qty)) <= book_qty:
+                        continue
+                    real_side = "SELL" if actual_qty > 0 else "BUY"
+                    res = self.kite_client.place_market_order(
+                        tradingsymbol=sym,
+                        exchange=exch,
+                        transaction_type=real_side,
+                        quantity=book_qty,
+                        product=prod,
+                    )
+                self.log(f"[guardian] 💰 PARTIAL BOOK {sym} ({exit_side} {book_qty}/{abs_qty}) | {reason}")
+                self._record_event("PARTIAL_BOOK_50", f"{sym} booked {book_qty}/{abs_qty} ({exit_side}) — {abs_qty - book_qty} running")
+                results.append({"symbol": sym, "booked_qty": book_qty, "result": res})
+            except Exception as exc:
+                self.log(f"[guardian] ⚠️ Partial book failed for {sym}: {exc!r}")
+        return results
+
     # ── State Snapshot ────────────────────────────────────────────────────────
 
     def _record_event(self, event_type: str, message: str) -> None:
@@ -687,6 +800,10 @@ class PositionGuardian:
             elif cfg["mtm_sl_enabled"]:
                 effective_sl = -abs(cfg["max_loss"])
 
+            effective_target = None
+            if cfg["target_enabled"]:
+                effective_target = self._dynamic_target if self._dynamic_target is not None else abs(cfg["target_profit"])
+
             return {
                 "running": self._running,
                 "config": cfg,
@@ -700,6 +817,8 @@ class PositionGuardian:
                 "trailing_active": self._trailing_active,
                 "trailing_sl_level": self._trailing_sl_level,
                 "effective_sl": effective_sl,
+                "effective_target": effective_target,
+                "partial_booked": self._partial_booked,
                 "last_trigger": self._last_trigger,
                 "last_poll_ts": self._last_poll_ts,
                 "last_error": self._last_error,

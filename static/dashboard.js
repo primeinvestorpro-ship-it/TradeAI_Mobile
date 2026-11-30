@@ -3393,7 +3393,7 @@ function syncGuardianInputsFromState(st) {
     lblEl.textContent = `SL Rules: ${(accObj && (accObj.user_name || accObj.label)) || targetAccId}`;
   }
   const activeId = document.activeElement ? document.activeElement.id : '';
-  const slIds = ['gdMtmSlEnabled', 'gdMaxLoss', 'gdTrailEnabled', 'gdTrailAct', 'gdTrailGap', 'gdPerPosEnabled', 'gdPerPosPct', 'gdTargetEnabled', 'gdTargetProfit'];
+  const slIds = ['gdMtmSlEnabled', 'gdMaxLoss', 'gdTrailEnabled', 'gdTrailAct', 'gdTrailGap', 'gdPerPosEnabled', 'gdPerPosPct', 'gdTargetEnabled', 'gdTargetProfit', 'gdRunnerTargetEnabled', 'gdPartialBookEnabled', 'gdWickFilterEnabled'];
   if (_lastSyncedSlAccountId === targetAccId && (window._guardianInputsDirty || slIds.includes(activeId))) return;
   if (_lastSyncedSlAccountId !== targetAccId) window._guardianInputsDirty = false;
   _lastSyncedSlAccountId = targetAccId;
@@ -3407,6 +3407,9 @@ function syncGuardianInputsFromState(st) {
   if ($('gdPerPosPct') && cfg.per_pos_sl_pct !== undefined) $('gdPerPosPct').value = cfg.per_pos_sl_pct;
   if ($('gdTargetEnabled') && cfg.target_enabled !== undefined) $('gdTargetEnabled').checked = !!cfg.target_enabled;
   if ($('gdTargetProfit') && cfg.target_profit !== undefined) $('gdTargetProfit').value = cfg.target_profit;
+  if ($('gdRunnerTargetEnabled') && cfg.runner_target_enabled !== undefined) $('gdRunnerTargetEnabled').checked = !!cfg.runner_target_enabled;
+  if ($('gdPartialBookEnabled') && cfg.partial_book_enabled !== undefined) $('gdPartialBookEnabled').checked = !!cfg.partial_book_enabled;
+  if ($('gdWickFilterEnabled') && cfg.wick_filter_enabled !== undefined) $('gdWickFilterEnabled').checked = !!cfg.wick_filter_enabled;
 }
 
 let _lastAccountPillsSig = '';
@@ -3608,6 +3611,9 @@ window.saveGuardianConfig = async function() {
     per_pos_sl_pct: parseFloat($('gdPerPosPct') ? $('gdPerPosPct').value : 25) || 25,
     target_enabled: !!($('gdTargetEnabled') && $('gdTargetEnabled').checked),
     target_profit: parseFloat($('gdTargetProfit') ? $('gdTargetProfit').value : 8000) || 8000,
+    runner_target_enabled: !!($('gdRunnerTargetEnabled') && $('gdRunnerTargetEnabled').checked),
+    partial_book_enabled: !!($('gdPartialBookEnabled') && $('gdPartialBookEnabled').checked),
+    wick_filter_enabled: !!($('gdWickFilterEnabled') && $('gdWickFilterEnabled').checked),
   };
   try {
     const res = await fetch('/api/guardian/config', {

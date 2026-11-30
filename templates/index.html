@@ -431,6 +431,18 @@
               Target (₹):
               <input type="number" id="gdTargetProfit" oninput="window._guardianInputsDirty=true" value="{{ settings.get('target_profit', 8000) }}" step="100" min="100" style="width:74px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#16a34a;" />
             </label>
+            <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;" title="Auto-step Target higher and lock ~80-90% profit via Trailing SL instead of exiting 100%">
+              <input type="checkbox" id="gdRunnerTargetEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('runner_target_enabled', True) }} />
+              Runner Target
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;" title="Book 50% of lots at Target 1 and trail the remaining 50%">
+              <input type="checkbox" id="gdPartialBookEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('partial_book_enabled', False) }} />
+              50% Book @ T1
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;" title="Require 2 consecutive polls below Trailing SL to avoid 1-tick spread wicks">
+              <input type="checkbox" id="gdWickFilterEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('wick_filter_enabled', False) }} />
+              2s Wick Filter
+            </label>
           </div>
           <div style="display:flex;align-items:center;gap:8px;">
             <span id="gdEditingAccountLabel" style="font-size:11px;font-weight:700;color:#0284c7;background:#e0f2fe;padding:2px 8px;border-radius:4px;">Account: Primary Kite</span>
@@ -1533,6 +1545,6 @@
   </script>
   <script src="/static/socket.io.min.js"></script>
   <script src="/static/lightweight-charts.standalone.production.js"></script>
-  <script src="/static/dashboard.js?v=4.6"></script>
+  <script src="/static/dashboard.js?v=4.7"></script>
 </body>
 </html>

@@ -191,7 +191,7 @@ def make_account_settings_loader(account_id: str, global_settings_loader: Callab
         if acc:
             base["kite_api_key"] = acc.get("api_key", "")
             base["kite_api_secret"] = acc.get("api_secret", "")
-            for k in ("dry_run", "mtm_sl_enabled", "max_loss", "trailing_sl_enabled", "trailing_activation", "trailing_gap", "per_pos_sl_enabled", "per_pos_sl_pct", "target_enabled", "target_profit"):
+            for k in ("dry_run", "mtm_sl_enabled", "max_loss", "trailing_sl_enabled", "trailing_activation", "trailing_gap", "per_pos_sl_enabled", "per_pos_sl_pct", "target_enabled", "target_profit", "runner_target_enabled", "partial_book_enabled", "wick_filter_enabled"):
                 if k in acc:
                     base[k] = acc[k]
             base["sl_enabled"] = acc.get("mtm_sl_enabled", True)
