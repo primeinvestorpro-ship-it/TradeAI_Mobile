@@ -648,7 +648,11 @@ function openManualOptModal(ticker, optType, strike, tradingsymbol, expiry, txnT
       </table>
     `;
   }
-  if ($confirmBtn) { $confirmBtn.style.background = color; }
+  if ($confirmBtn) {
+    $confirmBtn.disabled = false;
+    $confirmBtn.textContent = `${icon} Confirm ${txnType}`;
+    $confirmBtn.style.background = color;
+  }
 
   const modal = $('manualOptModal');
   if (modal) { modal.style.display = 'flex'; }
@@ -657,6 +661,8 @@ function openManualOptModal(ticker, optType, strike, tradingsymbol, expiry, txnT
 function closeManualOptModal() {
   const modal = $('manualOptModal');
   if (modal) modal.style.display = 'none';
+  const $btn = $('manualOptConfirmBtn');
+  if ($btn) { $btn.disabled = false; $btn.textContent = 'Confirm Order'; }
   _pendingManualOpt = null;
 }
 
@@ -695,6 +701,8 @@ async function confirmManualOptOrder() {
   } catch (e) {
     closeManualOptModal();
     alert(`❌ Network Error\n${e.message}`);
+  } finally {
+    if ($btn) { $btn.disabled = false; $btn.textContent = 'Confirm Order'; }
   }
 }
 
