@@ -88,7 +88,7 @@ class PositionGuardian:
         on_update: Optional[Callable[[Dict[str, Any]], None]] = None,
         on_alert: Optional[Callable[[Dict[str, Any]], None]] = None,
         log: Callable[[str], None] = print,
-        poll_interval_sec: float = 2.0,
+        poll_interval_sec: float = 1.0,
     ) -> None:
         self.kite_client = kite_client
         self.settings_loader = settings_loader
