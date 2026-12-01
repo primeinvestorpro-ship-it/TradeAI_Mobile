@@ -15,7 +15,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=3.1" />
+  <link rel="stylesheet" href="/static/style.css?v=3.2" />
 </head>
 <body>
   <!-- Top bar -->
@@ -58,9 +58,21 @@
           {{ 'LIVE' if not settings.dry_run else 'DRY RUN' }}
         </span>
         <button id="btnTopSettings" class="btn btn-argon-white btn-sm" title="Toggle Settings">⚙ Settings</button>
-        <div class="argon-bell-wrap" title="Real-time Alerts Active">
-          <span class="argon-bell-icon">🔔</span>
-          <span class="argon-bell-dot"></span>
+        <div class="bell-menu-wrap" id="bellMenuWrap">
+          <div class="argon-bell-wrap" id="btnBellMenu" onclick="toggleBellMenu(event)" title="Order &amp; Risk Notifications">
+            <span class="argon-bell-icon" id="bellIcon">🔔</span>
+            <span class="argon-bell-dot hidden" id="bellUnreadDot"></span>
+            <span class="bell-badge hidden" id="bellUnreadBadge">0</span>
+          </div>
+          <div class="bell-dropdown hidden" id="bellDropdown">
+            <div style="display:flex;align-items:center;justify-content:space-between;padding-bottom:8px;margin-bottom:8px;border-bottom:1px solid var(--th-border);">
+              <strong style="font-size:12px;">🔔 Order &amp; Alert Triggers</strong>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="clearBellNotifications()" style="padding:2px 8px;font-size:10px;">Clear</button>
+            </div>
+            <div id="bellNotifList" style="max-height:260px;overflow-y:auto;display:flex;flex-direction:column;gap:6px;font-size:11px;">
+              <div class="muted" style="padding:10px 0;text-align:center;">No order triggers yet.</div>
+            </div>
+          </div>
         </div>
         <div class="profile-menu-wrap" id="profileMenuWrap">
           <div class="argon-avatar-wrap" id="btnProfileMenu" title="Profile & Themes">
@@ -124,7 +136,24 @@
       <div class="argon-header-actions">
         <a href="/static/TradeAI.apk" download class="argon-pill-btn" style="background:rgba(45,206,137,0.15);color:#2dce89;border-color:rgba(45,206,137,0.4);text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Download TradeAI Android APK">📱 Android APK</a>
         <button class="argon-pill-btn" onclick="document.getElementById('tickerInput').focus()">New</button>
-        <button class="argon-pill-btn" onclick="document.getElementById('viewBtnBoth').click()">Filters</button>
+        <div class="quick-filters-wrap" id="quickFiltersWrap" style="position:relative;display:inline-block;">
+          <button id="btnQuickFilters" class="argon-pill-btn" onclick="toggleQuickFilters(event)">Filters ▾</button>
+          <div id="quickFiltersDropdown" class="bell-dropdown hidden" style="width:240px;right:0;top:calc(100% + 8px);">
+            <div style="font-size:11px;font-weight:800;margin-bottom:8px;color:var(--th-title);">⚡ Quick Dashboard Filters</div>
+            <div style="font-size:10px;color:var(--th-muted);font-weight:700;margin-bottom:4px;">SIGNAL DIRECTION</div>
+            <div style="display:flex;gap:4px;margin-bottom:10px;">
+              <button type="button" class="btn btn-sm btn-primary" data-sig-filter="ALL" onclick="applyQuickSignalFilter('ALL')" style="flex:1;font-size:10px;padding:3px;">All</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-sig-filter="BULL" onclick="applyQuickSignalFilter('BULL')" style="flex:1;font-size:10px;padding:3px;">Bull/Buy</button>
+              <button type="button" class="btn btn-sm btn-secondary" data-sig-filter="BEAR" onclick="applyQuickSignalFilter('BEAR')" style="flex:1;font-size:10px;padding:3px;">Bear/Sell</button>
+            </div>
+            <div style="font-size:10px;color:var(--th-muted);font-weight:700;margin-bottom:4px;">VIEW MODE</div>
+            <div style="display:flex;gap:4px;">
+              <button type="button" class="btn btn-sm btn-secondary" onclick="$('viewBtnBoth')?.click();toggleQuickFilters()" style="flex:1;font-size:10px;padding:3px;">Both</button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="$('viewBtnFutures')?.click();toggleQuickFilters()" style="flex:1;font-size:10px;padding:3px;">Futures</button>
+              <button type="button" class="btn btn-sm btn-secondary" onclick="$('viewBtnOptions')?.click();toggleQuickFilters()" style="flex:1;font-size:10px;padding:3px;">Options</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </header>
@@ -173,6 +202,9 @@
           <button id="btnLong" class="btn btn-long" disabled>▲ LONG</button>
           <button id="btnShort" class="btn btn-short" disabled>▼ SHORT</button>
         </div>
+        <button type="button" id="btnOpenAllStrikes" class="btn btn-primary btn-sm mt-8" onclick="openAllStrikesModal()" style="width:100%;font-weight:700;font-size:11px;">
+          🔍 All Option Strikes &amp; Signals
+        </button>
       </section>
 
       
@@ -371,6 +403,10 @@
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
+            <div style="text-align:right;">
+              <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;">Available Funds</div>
+              <div id="guardianAvailableFunds" style="font-size:15px;font-weight:800;color:#38bdf8;">—</div>
+            </div>
             <div style="text-align:right;">
               <div style="font-size:10px;color:#64748b;font-weight:700;text-transform:uppercase;">Open MTM P&amp;L</div>
               <div id="guardianCurrentMtm" style="font-size:18px;font-weight:800;color:#0f172a;">₹0.00</div>
@@ -1545,6 +1581,50 @@
   </script>
   <script src="/static/socket.io.min.js"></script>
   <script src="/static/lightweight-charts.standalone.production.js"></script>
-  <script src="/static/dashboard.js?v=4.7"></script>
+  <!-- Manual Override: All Strikes & Signals Modal -->
+  <div id="allStrikesModal" class="modal-overlay hidden" style="position:fixed;inset:0;background:rgba(5,3,12,0.78);z-index:1300;display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="modal-card" style="width:min(960px,96vw);max-height:88vh;display:flex;flex-direction:column;border-radius:14px;padding:16px;border:1px solid var(--th-border);">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--th-border);">
+        <div>
+          <h3 style="margin:0;font-size:16px;font-weight:800;">🔍 Manual Override — All Option Strikes &amp; Signals</h3>
+          <div id="allStrikesMeta" class="muted" style="font-size:11px;margin-top:2px;">Search any index or stock option (Current &amp; Next Expiry)</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="closeAllStrikesModal()">✕ Close</button>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--th-border);">
+        <input id="allStrikesTicker" type="text" value="NIFTY" placeholder="Ticker (NIFTY, SENSEX, RELIANCE...)" style="width:155px;padding:5px 8px;border-radius:6px;font-size:12px;font-weight:700;text-transform:uppercase;" />
+        <select id="allStrikesExpiry" onchange="loadAllStrikesData()" style="padding:5px 8px;border-radius:6px;font-size:12px;font-weight:700;">
+          <option value="">Current Expiry</option>
+        </select>
+        <input id="allStrikesQuery" type="text" placeholder="Filter strike (e.g. 25900)" oninput="filterAllStrikesRows()" style="width:145px;padding:5px 8px;border-radius:6px;font-size:12px;" />
+        <label style="font-size:11px;font-weight:700;">Lots:</label>
+        <input id="allStrikesLots" type="number" min="1" max="100" value="1" style="width:55px;padding:5px;border-radius:6px;font-size:12px;font-weight:700;text-align:center;" />
+        <label style="font-size:11px;font-weight:700;">Account:</label>
+        <select id="allStrikesAccount" style="padding:5px 8px;border-radius:6px;font-size:12px;"></select>
+        <button type="button" class="btn btn-sm btn-primary" onclick="loadAllStrikesData()" style="padding:5px 12px;font-weight:700;">🔎 Load Strikes</button>
+      </div>
+      <div class="table-container" style="flex:1;overflow-y:auto;margin-top:10px;">
+        <table>
+          <thead>
+            <tr>
+              <th>CE OI</th>
+              <th>CE LTP</th>
+              <th>BUY / SELL CE</th>
+              <th>STRIKE</th>
+              <th>SIGNAL</th>
+              <th>BUY / SELL PE</th>
+              <th>PE LTP</th>
+              <th>PE OI</th>
+            </tr>
+          </thead>
+          <tbody id="allStrikesTableBody">
+            <tr><td colspan="8" class="text-center muted">Click "Load Strikes" to search all strikes.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/dashboard.js?v=4.8"></script>
 </body>
 </html>

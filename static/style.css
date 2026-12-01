@@ -2283,3 +2283,81 @@ tbody tr:hover {
   white-space: nowrap;
 }
 
+
+/* ── Live Blinking Badge, Bell Notification Dropdown & Modals ──────────────── */
+@keyframes liveBlink {
+  0%, 100% { opacity: 1; box-shadow: 0 0 8px rgba(244, 63, 94, 0.55); }
+  50% { opacity: 0.42; box-shadow: 0 0 2px rgba(244, 63, 94, 0.15); }
+}
+
+.mode-live,
+.live-blink-badge {
+  animation: liveBlink 1.3s ease-in-out infinite;
+}
+
+.bell-menu-wrap {
+  position: relative;
+}
+
+.bell-badge {
+  position: absolute;
+  top: -4px;
+  right: -5px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: #f43f5e;
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 800;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid var(--th-bg);
+}
+
+.bell-badge.hidden {
+  display: none;
+}
+
+.bell-dropdown {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  width: 310px;
+  background: var(--th-card);
+  border: 1px solid var(--th-input-border);
+  border-radius: 12px;
+  padding: 12px;
+  box-shadow: 0 18px 42px rgba(5, 3, 12, 0.65);
+  z-index: 1250;
+  color: var(--th-text);
+}
+
+.bell-dropdown.hidden,
+.modal-overlay.hidden {
+  display: none !important;
+}
+
+.bell-notif-item {
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--th-surface);
+  border: 1px solid var(--th-border);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+@keyframes bellRing {
+  0%, 100% { transform: rotate(0deg); }
+  20% { transform: rotate(15deg); }
+  40% { transform: rotate(-15deg); }
+  60% { transform: rotate(10deg); }
+  80% { transform: rotate(-10deg); }
+}
+
+.bell-ringing {
+  animation: bellRing 0.55s ease-in-out 2;
+}

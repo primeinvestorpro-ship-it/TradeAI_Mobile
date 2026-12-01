@@ -3212,6 +3212,12 @@ function renderGuardianState(st) {
   const positions = st.positions || [];
   const closedPositions = st.closed_positions || [];
 
+  const fundsEl = $('guardianAvailableFunds');
+  if (fundsEl) {
+    const fVal = st.available_funds != null ? Number(st.available_funds) : (st.combined && st.combined.available_funds != null ? Number(st.combined.available_funds) : null);
+    fundsEl.textContent = fVal != null ? `₹${fVal.toLocaleString('en-IN', {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : '—';
+  }
+
   const mtmEl = $('guardianCurrentMtm');
   if (mtmEl) {
     const m = Number(st.current_mtm || 0);
@@ -3364,11 +3370,12 @@ function renderGuardianState(st) {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <strong style="font-size:12px;color:#0f172a;">${isLogged ? '🟢' : '⚪'} ${live.user_name || a.label || aid}</strong>
           <div style="display:flex;align-items:center;gap:4px;">
-            <span class="badge ${a.dry_run ? 'badge-neutral' : 'badge-success'}" style="font-size:9px;">${a.dry_run ? 'SIM' : 'LIVE'}</span>
+            <span class="badge ${a.dry_run ? 'badge-neutral' : 'badge-success live-blink-badge'}" style="font-size:9px;">${a.dry_run ? 'SIM' : 'LIVE'}</span>
             ${isLogged ? `<button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); guardianExitAccount('${aid}')" style="padding:1px 6px;font-size:10px;font-weight:700;">Exit All</button>` : ''}
           </div>
         </div>
-        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;font-size:11px;">
+        <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;font-size:11px;">
+          <div><div style="font-size:9px;color:#64748b;font-weight:700;">FUNDS</div><strong style="color:#38bdf8;">${live.available_funds != null ? '₹' + Number(live.available_funds).toLocaleString('en-IN',{maximumFractionDigits:0}) : '—'}</strong></div>
           <div><div style="font-size:9px;color:#64748b;font-weight:700;">OPEN MTM</div><strong style="color:${mCol};">${m >= 0 ? '+' : ''}₹${m.toFixed(0)}</strong></div>
           <div><div style="font-size:9px;color:#64748b;font-weight:700;">DAY P&amp;L</div><strong style="color:${dCol};">${dPnl >= 0 ? '+' : ''}₹${dPnl.toFixed(0)}</strong></div>
           <div><div style="font-size:9px;color:#64748b;font-weight:700;">PEAK</div><strong style="color:#059669;">₹${pk.toFixed(0)}</strong></div>
@@ -3734,3 +3741,238 @@ setTimeout(refreshGuardianStatus, 800);
     });
   }
 })();
+
+
+// ── Bell Order Trigger Notifications ─────────────────────────────────────────
+window._bellNotifications = [];
+window._bellUnread = 0;
+
+window.pushBellNotification = function(title, detail, tone = 'info') {
+  const ts = new Date().toLocaleTimeString('en-IN', { hour12: false });
+  window._bellNotifications.unshift({ ts, title, detail, tone });
+  if (window._bellNotifications.length > 30) window._bellNotifications.length = 30;
+  window._bellUnread += 1;
+
+  const badge = $('bellUnreadBadge');
+  const dot = $('bellUnreadDot');
+  const icon = $('bellIcon');
+  if (badge) {
+    badge.textContent = String(window._bellUnread);
+    badge.classList.remove('hidden');
+  }
+  if (dot) dot.classList.remove('hidden');
+  if (icon) {
+    icon.classList.remove('bell-ringing');
+    void icon.offsetWidth;
+    icon.classList.add('bell-ringing');
+  }
+  renderBellNotifications();
+};
+
+function renderBellNotifications() {
+  const listEl = $('bellNotifList');
+  if (!listEl) return;
+  if (!window._bellNotifications.length) {
+    listEl.innerHTML = '<div class="muted" style="padding:10px 0;text-align:center;">No order triggers yet.</div>';
+    return;
+  }
+  listEl.innerHTML = window._bellNotifications.map(n => {
+    const col = n.tone === 'danger' ? '#f43f5e' : (n.tone === 'success' ? '#10b981' : '#a78bfa');
+    return `<div class="bell-notif-item">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <strong style="color:${col};font-size:11px;">${n.title}</strong>
+        <span class="muted" style="font-size:10px;">${n.ts}</span>
+      </div>
+      <div style="font-size:11px;color:var(--th-text);">${n.detail}</div>
+    </div>`;
+  }).join('');
+}
+
+window.toggleBellMenu = function(e) {
+  if (e) e.stopPropagation();
+  const dd = $('bellDropdown');
+  if (!dd) return;
+  dd.classList.toggle('hidden');
+  if (!dd.classList.contains('hidden')) {
+    window._bellUnread = 0;
+    if ($('bellUnreadBadge')) $('bellUnreadBadge').classList.add('hidden');
+    if ($('bellUnreadDot')) $('bellUnreadDot').classList.add('hidden');
+    renderBellNotifications();
+  }
+};
+
+window.clearBellNotifications = function() {
+  window._bellNotifications = [];
+  window._bellUnread = 0;
+  if ($('bellUnreadBadge')) $('bellUnreadBadge').classList.add('hidden');
+  if ($('bellUnreadDot')) $('bellUnreadDot').classList.add('hidden');
+  renderBellNotifications();
+};
+
+document.addEventListener('click', (e) => {
+  const bdd = $('bellDropdown');
+  if (bdd && !bdd.classList.contains('hidden') && !e.target.closest('#bellMenuWrap')) {
+    bdd.classList.add('hidden');
+  }
+  const fdd = $('quickFiltersDropdown');
+  if (fdd && !fdd.classList.contains('hidden') && !e.target.closest('#quickFiltersWrap')) {
+    fdd.classList.add('hidden');
+  }
+});
+
+if (typeof socket !== 'undefined' && socket) {
+  socket.on('scanner_order_placed', (d) => {
+    if (!d) return;
+    const sym = d.tradingsymbol || d.symbol || 'Option/Futures';
+    const side = d.transaction_type || d.side || 'ORDER';
+    const qty = d.quantity || '';
+    const lbl = d.label || d.account_id || '';
+    pushBellNotification(`🔔 Order Triggered (${side})`, `${qty} × ${sym}${lbl ? ' · ' + lbl : ''}`, side === 'SELL' ? 'danger' : 'success');
+  });
+  socket.on('guardian_alert', (al) => {
+    if (!al) return;
+    pushBellNotification(`🛡️ Guardian Alert: ${al.type || 'EXIT'}`, al.reason || 'Risk rule triggered', 'danger');
+  });
+  socket.on('order_placed', (d) => {
+    if (!d) return;
+    pushBellNotification(`⚡ Order Executed`, `${d.transaction_type || ''} ${d.quantity || ''} × ${d.tradingsymbol || ''}`, 'success');
+  });
+}
+
+// ── Quick Filters Popover ────────────────────────────────────────────────────
+window.toggleQuickFilters = function(e) {
+  if (e) e.stopPropagation();
+  const fdd = $('quickFiltersDropdown');
+  if (fdd) fdd.classList.toggle('hidden');
+};
+
+window.applyQuickSignalFilter = function(mode) {
+  window._quickSignalFilter = mode || 'ALL';
+  document.querySelectorAll('[data-sig-filter]').forEach(btn => {
+    const active = btn.dataset.sigFilter === window._quickSignalFilter;
+    btn.className = `btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`;
+  });
+  // Filter visible scanner table rows if present
+  document.querySelectorAll('#scannerTableBody tr, #dualScannerTableBody tr').forEach(tr => {
+    const txt = (tr.textContent || '').toUpperCase();
+    if (window._quickSignalFilter === 'ALL') tr.style.display = '';
+    else if (window._quickSignalFilter === 'BULL') tr.style.display = (txt.includes('BULL') || txt.includes('LONG') || txt.includes('BUY') || txt.includes('CALL')) ? '' : 'none';
+    else if (window._quickSignalFilter === 'BEAR') tr.style.display = (txt.includes('BEAR') || txt.includes('SHORT') || txt.includes('SELL') || txt.includes('PUT')) ? '' : 'none';
+  });
+  const btn = $('btnQuickFilters');
+  if (btn) btn.textContent = mode === 'ALL' ? 'Filters ▾' : `Filters: ${mode} ▾`;
+};
+
+// ── Manual Override: All Strikes & Signals Modal ─────────────────────────────
+let _allStrikesPayload = null;
+
+window.openAllStrikesModal = function() {
+  const modal = $('allStrikesModal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  const curTicker = (window._currentTicker || ($('tickerInput') ? $('tickerInput').value : '') || 'NIFTY').trim().toUpperCase();
+  if ($('allStrikesTicker')) $('allStrikesTicker').value = curTicker;
+  const accSel = $('allStrikesAccount');
+  if (accSel && window._accountList && window._accountList.length) {
+    const curAcc = window._selectedManualOptAccount || ($('manualOptAccount') ? $('manualOptAccount').value : 'primary');
+    accSel.innerHTML = window._accountList.map(a => `<option value="${a.id}" ${a.id === curAcc ? 'selected' : ''}>${a.label || a.id}</option>`).join('');
+  }
+  loadAllStrikesData();
+};
+
+window.closeAllStrikesModal = function() {
+  const modal = $('allStrikesModal');
+  if (modal) modal.classList.add('hidden');
+};
+
+window.loadAllStrikesData = async function() {
+  const ticker = (($('allStrikesTicker') ? $('allStrikesTicker').value : 'NIFTY') || 'NIFTY').trim().toUpperCase();
+  const exp = $('allStrikesExpiry') ? $('allStrikesExpiry').value : '';
+  const q = $('allStrikesQuery') ? $('allStrikesQuery').value.trim() : '';
+  const tbody = $('allStrikesTableBody');
+  if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="text-center muted">Loading all strikes &amp; live signals...</td></tr>';
+
+  try {
+    const url = `/api/option_chain/all_strikes?ticker=${encodeURIComponent(ticker)}${exp ? '&expiry=' + encodeURIComponent(exp) : ''}${q ? '&q=' + encodeURIComponent(q) : ''}`;
+    const res = await fetch(url);
+    const json = await res.json();
+    if (!json.ok || !json.data) {
+      if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="text-center" style="color:#f43f5e;">${json.error || 'Failed to load strikes'}</td></tr>`;
+      return;
+    }
+    _allStrikesPayload = json.data;
+    const expSel = $('allStrikesExpiry');
+    if (expSel && _allStrikesPayload.available_expiries) {
+      expSel.innerHTML = _allStrikesPayload.available_expiries.map((e, idx) => {
+        const tag = idx === 0 ? ' (Current)' : (idx === 1 ? ' (Next)' : '');
+        return `<option value="${e}" ${e === _allStrikesPayload.selected_expiry ? 'selected' : ''}>${e}${tag}</option>`;
+      }).join('');
+    }
+    const meta = $('allStrikesMeta');
+    if (meta) {
+      meta.textContent = `${_allStrikesPayload.ticker} (${_allStrikesPayload.exchange}) · Spot: ₹${_allStrikesPayload.spot_price} · ATM: ₹${_allStrikesPayload.atm_strike} · Lot: ${_allStrikesPayload.lot_size} · Total Strikes: ${_allStrikesPayload.total_strikes}`;
+    }
+    filterAllStrikesRows();
+  } catch (e) {
+    if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="text-center" style="color:#f43f5e;">Error loading strikes</td></tr>`;
+  }
+};
+
+window.filterAllStrikesRows = function() {
+  const tbody = $('allStrikesTableBody');
+  if (!tbody || !_allStrikesPayload) return;
+  const q = ($('allStrikesQuery') ? $('allStrikesQuery').value : '').trim();
+  const rows = (_allStrikesPayload.rows || []).filter(r => !q || String(r.strike).includes(q));
+  if (!rows.length) {
+    tbody.innerHTML = '<tr><td colspan="8" class="text-center muted">No matching strikes. Click "Load Strikes" to search Kite.</td></tr>';
+    return;
+  }
+  const t = _allStrikesPayload.ticker;
+  const exp = _allStrikesPayload.selected_expiry;
+  tbody.innerHTML = rows.map(r => {
+    const ceSym = r.ce.tradingsymbol || '';
+    const peSym = r.pe.tradingsymbol || '';
+    const sigCls = r.signal_tone === 'bull' ? 'badge-bull' : (r.signal_tone === 'bear' ? 'badge-bear' : 'badge-neutral');
+    const rowCls = r.is_atm ? 'row-atm' : '';
+    return `<tr class="${rowCls}">
+      <td>${Number(r.ce.oi || 0).toLocaleString()}</td>
+      <td><strong>₹${Number(r.ce.ltp || 0).toFixed(2)}</strong></td>
+      <td style="white-space:nowrap;">
+        <button type="button" class="opt-buy-btn" onclick="placeAllStrikeManualOrder('${t}','CE',${r.strike},'${ceSym}','${exp}','BUY')">▲ BUY</button>
+        <button type="button" class="opt-sell-btn" onclick="placeAllStrikeManualOrder('${t}','CE',${r.strike},'${ceSym}','${exp}','SELL')">▼ SELL</button>
+      </td>
+      <td class="strike-cell"><strong>${r.strike}</strong>${r.is_atm ? ' <span class="strike-atm-badge">ATM</span>' : ''}</td>
+      <td><span class="badge ${sigCls}">${r.signal}</span></td>
+      <td style="white-space:nowrap;">
+        <button type="button" class="opt-buy-btn" onclick="placeAllStrikeManualOrder('${t}','PE',${r.strike},'${peSym}','${exp}','BUY')">▲ BUY</button>
+        <button type="button" class="opt-sell-btn" onclick="placeAllStrikeManualOrder('${t}','PE',${r.strike},'${peSym}','${exp}','SELL')">▼ SELL</button>
+      </td>
+      <td><strong>₹${Number(r.pe.ltp || 0).toFixed(2)}</strong></td>
+      <td>${Number(r.pe.oi || 0).toLocaleString()}</td>
+    </tr>`;
+  }).join('');
+};
+
+window.placeAllStrikeManualOrder = async function(ticker, optType, strike, tradingsymbol, expiry, txnType) {
+  const lots = Math.max(1, parseInt($('allStrikesLots')?.value || '1', 10));
+  const lotSize = (_allStrikesPayload && _allStrikesPayload.lot_size) ? _allStrikesPayload.lot_size : 1;
+  const qty = lots * lotSize;
+  const accId = $('allStrikesAccount')?.value || 'primary';
+  if (!window.confirm(`Confirm ${txnType} ${lots} lot(s) (${qty} qty) of ${tradingsymbol || ticker + ' ' + strike + optType} on [${accId}]?`)) return;
+  try {
+    const res = await fetch('/api/option/manual_order', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ticker, option_type: optType, strike, tradingsymbol, expiry, transaction_type: txnType, lots, quantity: qty, account_id: accId }),
+    });
+    const d = await res.json();
+    if (d.ok) {
+      addLog(`[manual_override] ✅ ${txnType} ${qty} × ${tradingsymbol} (${d.label || accId}) → Order ID: ${d.order_id}`, 'success');
+      refreshGuardianStatus();
+    } else {
+      alert(`Order failed: ${d.error || 'Unknown error'}`);
+    }
+  } catch (e) {
+    alert(`Order failed: ${e.message}`);
+  }
+};

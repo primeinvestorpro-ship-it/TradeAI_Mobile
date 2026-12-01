@@ -862,6 +862,31 @@ def option_chain_endpoint():
         return jsonify({"ok": False, "error": str(exc)}), 500
 
 
+@app.route("/api/option_chain/all_strikes", methods=["GET"])
+def option_chain_all_strikes():
+    """Returns all strikes (or filtered by ?q=) for current/next expiry of any index/stock option with Buy/Sell signals."""
+    settings = load_settings()
+    ticker = (request.args.get("ticker") or settings.get("ticker") or "NIFTY").strip().upper()
+    expiry = (request.args.get("expiry") or "").strip() or None
+    q_str = (request.args.get("q") or "").strip() or None
+    with STATE_LOCK:
+        kite_client = STATE["kite_client"]
+    if not kite_client:
+        return jsonify({"ok": False, "error": "not logged in — login to Kite first"}), 400
+    try:
+        data = futures_engine.build_all_strikes_option_chain(
+            kite_client=kite_client,
+            ticker=ticker,
+            target_expiry=expiry,
+            query=q_str,
+        )
+        if not data:
+            return jsonify({"ok": False, "error": f"No option strikes found for {ticker}"}), 404
+        return jsonify({"ok": True, "data": data})
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(exc)}), 500
+
+
 @app.route("/api/last_analysis", methods=["GET"])
 def last_analysis():
     with STATE_LOCK:
@@ -1605,6 +1630,25 @@ def scanner_order():
     })
 
 
+_FUNDS_CACHE = {}
+
+
+def _get_account_available_funds(client, account_id="primary"):
+    """Fetches available equity margin/cash for trading with a 15s cache."""
+    now = time.time()
+    cached = _FUNDS_CACHE.get(account_id)
+    if cached and (now - cached[0] < 15.0):
+        return cached[1]
+    try:
+        margins = client.kite.margins("equity") or {}
+        avail = margins.get("available") or {}
+        val = float(avail.get("live_balance") if avail.get("live_balance") is not None else (avail.get("cash") or margins.get("net") or 0.0))
+        _FUNDS_CACHE[account_id] = (now, round(val, 2))
+        return round(val, 2)
+    except Exception:
+        return cached[1] if cached else None
+
+
 def _get_guardian_for_account(account_id="primary"):
     aid = account_id or "primary"
     with STATE_LOCK:
@@ -1630,12 +1674,16 @@ def guardian_status_route():
     combined_peak = 0.0
     combined_open = 0
     combined_closed = 0
+    combined_funds = 0.0
 
     for acc in accounts_cfg:
         aid = acc.get("id", "primary")
         client, g = _get_guardian_for_account(aid)
         if g is not None:
             st = g.get_state()
+            funds = _get_account_available_funds(client, aid)
+            if funds is not None:
+                combined_funds += float(funds)
             combined_mtm += float(st.get("current_mtm") or 0.0)
             combined_day_pnl += float(st.get("day_total_pnl") or 0.0)
             combined_peak += float(st.get("peak_mtm") or 0.0)
@@ -1646,6 +1694,7 @@ def guardian_status_route():
                 "label": acc.get("label", aid),
                 "logged_in": True,
                 "user_name": getattr(client, "_user_name", acc.get("label", aid)),
+                "available_funds": funds,
                 **st,
             })
 
@@ -1679,6 +1728,7 @@ def guardian_status_route():
         base["current_mtm"] = round(combined_mtm, 2)
         base["day_total_pnl"] = round(combined_day_pnl, 2)
         base["peak_mtm"] = round(combined_peak, 2)
+        base["available_funds"] = round(combined_funds, 2)
         base["events"] = all_events[:10]
     else:
         selected = next((a for a in per_accounts if a["account_id"] == req_acc), per_accounts[0])
@@ -1695,6 +1745,7 @@ def guardian_status_route():
             "peak_mtm": round(combined_peak, 2),
             "open_count": combined_open,
             "closed_count": combined_closed,
+            "available_funds": round(combined_funds, 2),
         },
     })
 

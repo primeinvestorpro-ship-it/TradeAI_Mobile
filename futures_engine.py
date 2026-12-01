@@ -686,6 +686,142 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
     }
 
 
+def build_all_strikes_option_chain(
+    kite_client,
+    ticker: str,
+    target_expiry: str = None,
+    query: str = None,
+    limit: int = 45,
+) -> dict | None:
+    """
+    Fetches ALL strikes (or strikes matching `query`) for the selected expiry
+    (current or next expiry) of any NSE/BSE index or stock option, with live LTP,
+    OI, and per-strike Buy/Sell signal for Manual Override trading.
+    """
+    spot_symbol = resolve_spot_tradingsymbol(ticker)
+    deriv_name = resolve_derivative_name(ticker)
+    deriv_exch, spot_exch = resolve_exchanges(ticker)
+
+    spot_price = 0.0
+    try:
+        q = kite_client.get_quote([f"{spot_exch}:{spot_symbol}"])
+        spot_price = float((q.get(f"{spot_exch}:{spot_symbol}") or next(iter(q.values()), {})).get("last_price") or 0.0)
+    except Exception:
+        spot_price = 0.0
+
+    # Get all expiries >= today
+    today = datetime.date.today()
+    instruments = kite_client.get_instruments(deriv_exch)
+    options = [
+        i for i in instruments
+        if i["name"] == deriv_name and i["instrument_type"] in ("CE", "PE") and i["expiry"] >= today
+    ]
+    if not options:
+        return None
+
+    all_expiries = sorted({i["expiry"] for i in options})
+    selected_expiry = all_expiries[0]
+    if target_expiry:
+        for e in all_expiries:
+            if str(e) == str(target_expiry).strip():
+                selected_expiry = e
+                break
+
+    chain = [i for i in options if i["expiry"] == selected_expiry]
+    all_strikes = sorted({float(i["strike"]) for i in chain if i.get("strike") is not None})
+    if not all_strikes:
+        return None
+
+    strike_interval = option_signal.get_strike_interval(all_strikes) if len(all_strikes) >= 2 else 50.0
+    atm_strike = option_signal.get_atm_strike(spot_price, strike_interval) if spot_price > 0 else all_strikes[len(all_strikes) // 2]
+
+    q_str = (query or "").strip()
+    if q_str:
+        matched = [s for s in all_strikes if q_str in str(int(s) if s.is_integer() else s)]
+        target_strikes = matched[:limit]
+    else:
+        # Center up to `limit` strikes around ATM so current & next expiries cover wide OTM/ITM
+        atm_idx = min(range(len(all_strikes)), key=lambda idx: abs(all_strikes[idx] - atm_strike))
+        half = limit // 2
+        start = max(0, atm_idx - half)
+        end = min(len(all_strikes), start + limit)
+        start = max(0, end - limit)
+        target_strikes = all_strikes[start:end]
+
+    by_strike = {s: {} for s in target_strikes}
+    for i in chain:
+        s = float(i["strike"])
+        if s in by_strike:
+            by_strike[s][i["instrument_type"]] = i
+
+    quote_syms = []
+    sym_map = {}
+    for s in target_strikes:
+        for ot in ("CE", "PE"):
+            instr = by_strike[s].get(ot)
+            if instr:
+                k = f"{deriv_exch}:{instr['tradingsymbol']}"
+                quote_syms.append(k)
+                sym_map[k] = (s, ot, instr)
+
+    quotes = {}
+    if quote_syms:
+        try:
+            quotes = kite_client.get_quote(quote_syms)
+        except Exception:
+            quotes = {}
+
+    lot_size = next((int(i.get("lot_size") or 1) for i in chain if i.get("lot_size")), 1)
+    rows = []
+    for s in target_strikes:
+        ce_i = by_strike[s].get("CE") or {}
+        pe_i = by_strike[s].get("PE") or {}
+        ce_q = quotes.get(f"{deriv_exch}:{ce_i.get('tradingsymbol', '')}") or {}
+        pe_q = quotes.get(f"{deriv_exch}:{pe_i.get('tradingsymbol', '')}") or {}
+        ce_ltp = float(ce_q.get("last_price") or 0.0)
+        pe_ltp = float(pe_q.get("last_price") or 0.0)
+        ce_oi = int(ce_q.get("oi") or 0)
+        pe_oi = int(pe_q.get("oi") or 0)
+
+        # Per-strike Buy/Sell Signal from OI ratio & moneyness
+        if pe_oi > ce_oi * 1.35 and s <= atm_strike:
+            signal = "BUY CE"
+            sig_tone = "bull"
+        elif ce_oi > pe_oi * 1.35 and s >= atm_strike:
+            signal = "BUY PE"
+            sig_tone = "bear"
+        elif pe_oi > ce_oi * 1.2:
+            signal = "SELL PE"
+            sig_tone = "bull"
+        elif ce_oi > pe_oi * 1.2:
+            signal = "SELL CE"
+            sig_tone = "bear"
+        else:
+            signal = "NEUTRAL"
+            sig_tone = "neutral"
+
+        rows.append({
+            "strike": s,
+            "is_atm": (s == atm_strike),
+            "signal": signal,
+            "signal_tone": sig_tone,
+            "ce": {"tradingsymbol": ce_i.get("tradingsymbol", ""), "ltp": ce_ltp, "oi": ce_oi},
+            "pe": {"tradingsymbol": pe_i.get("tradingsymbol", ""), "ltp": pe_ltp, "oi": pe_oi},
+        })
+
+    return {
+        "ticker": ticker.upper(),
+        "exchange": deriv_exch,
+        "spot_price": spot_price,
+        "atm_strike": atm_strike,
+        "lot_size": lot_size,
+        "selected_expiry": str(selected_expiry),
+        "available_expiries": [str(e) for e in all_expiries[:6]],
+        "total_strikes": len(all_strikes),
+        "rows": rows,
+    }
+
+
 # ---------------------------------------------------------------------------
 # Technical signal gathering (fast, from live ticks + history)
 # ---------------------------------------------------------------------------
