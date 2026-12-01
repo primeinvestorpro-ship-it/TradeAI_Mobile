@@ -370,3 +370,24 @@ def test_wick_filter_requires_two_polls_for_mild_breach():
     # 2nd consecutive poll still <= 2000 -> NOW exits
     guardian.poll_once()
     assert len(client.kite.orders_placed) == 1
+
+
+def test_market_regime_flags_expiry_high_vol_and_range_bound():
+    import datetime
+    import futures_engine
+    today = datetime.date(2026, 12, 1)
+    # High range (1.5%), low net move (efficiency < 0.28), expiry today -> all 3 flags True
+    res = futures_engine.compute_market_regime(
+        ticker="NIFTY",
+        nearest_expiry="2026-12-01",
+        spot_price=26020.0,
+        ohlc={"open": 26000.0, "high": 26250.0, "low": 25850.0},
+        candles=None,
+        pcr=0.98,
+        today=today,
+    )
+    assert res["is_expiry_day"] is True
+    assert res["is_high_volatility"] is True
+    assert res["is_range_bound"] is True
+    assert res["severity"] == "danger"
+    assert len(res["warnings"]) == 3

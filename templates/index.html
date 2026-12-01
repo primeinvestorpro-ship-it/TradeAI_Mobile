@@ -389,6 +389,15 @@
         </div>
       </div>
 
+      <!-- Market Regime & Expiry Day Warning Banner -->
+      <div id="marketRegimeBanner" class="hidden" style="margin-bottom:12px;padding:10px 14px;border-radius:10px;border:1px solid rgba(245,158,11,0.45);background:rgba(245,158,11,0.12);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;">
+        <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+          <span id="regimeBadges" style="display:inline-flex;gap:6px;flex-wrap:wrap;"></span>
+          <span id="regimeMessages" style="font-size:12px;font-weight:600;color:var(--th-text);"></span>
+        </div>
+        <span id="regimeMetrics" class="muted" style="font-size:11px;font-weight:700;"></span>
+      </div>
+
       <!-- ─── Live Kite Positions & MTM Risk Guardian Card ─── -->
       <section id="positionGuardianCard" class="card" style="border-left:4px solid #ef4444; background:linear-gradient(135deg, #fff 0%, #fef2f2 100%); margin-bottom:14px;">
         <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding-bottom:10px;border-bottom:1px solid #fee2e2;">
@@ -1629,6 +1638,6 @@
     </div>
   </div>
 
-  <script src="/static/dashboard.js?v=5.2"></script>
+  <script src="/static/dashboard.js?v=5.3"></script>
 </body>
 </html>

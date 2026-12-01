@@ -393,6 +393,7 @@ function renderOptionChain(chainData) {
   // Metadata
   const sym = chainData.ticker || '—';
   window._currentTicker = chainData.ticker || window._currentTicker;
+  renderMarketRegimeBanner(chainData.market_regime, sym);
   $('optionChainMeta').textContent = `${sym} · ATM Strike: ₹${chainData.atm_strike} · Step: ₹${chainData.strike_interval}`;
   $('optExpiryBadge').textContent = `Expiry: ${chainData.nearest_expiry || '—'}`;
   const expSel = $('optExpirySelect');
@@ -4020,4 +4021,31 @@ window.toggleStrategyPanel = function(cardId, btnId, baseLabel) {
     btn.classList.toggle('active', !isNowHidden);
     btn.textContent = `${baseLabel}: ${isNowHidden ? 'Show' : 'Hide'}`;
   }
+};
+
+// ── Market Regime & Expiry Day Warning Banner ────────────────────────────────
+window.renderMarketRegimeBanner = function(regime, ticker) {
+  const banner = $('marketRegimeBanner');
+  if (!banner) return;
+  if (!regime || (!regime.is_expiry_day && !regime.is_high_volatility && !regime.is_range_bound)) {
+    banner.classList.add('hidden');
+    return;
+  }
+  banner.classList.remove('hidden');
+  const isDanger = regime.severity === 'danger';
+  banner.style.borderColor = isDanger ? 'rgba(244,63,94,0.55)' : 'rgba(245,158,11,0.5)';
+  banner.style.background = isDanger ? 'rgba(244,63,94,0.14)' : 'rgba(245,158,11,0.12)';
+
+  const badgesEl = $('regimeBadges');
+  if (badgesEl) {
+    const pills = [];
+    if (regime.is_expiry_day) pills.push(`<span class="badge" style="background:#f59e0b;color:#111827;font-weight:800;">⚡ ${ticker} EXPIRY DAY</span>`);
+    if (regime.is_high_volatility) pills.push(`<span class="badge" style="background:#f43f5e;color:#ffffff;font-weight:800;">🌪️ HIGH VOLATILITY</span>`);
+    if (regime.is_range_bound) pills.push(`<span class="badge" style="background:#8b5cf6;color:#ffffff;font-weight:800;">↔️ RANGE-BOUND / CHOPPY</span>`);
+    badgesEl.innerHTML = pills.join('');
+  }
+  const msgEl = $('regimeMessages');
+  if (msgEl) msgEl.textContent = (regime.warnings || []).join('  |  ');
+  const metEl = $('regimeMetrics');
+  if (metEl) metEl.textContent = `Day Range: ${regime.day_range_pct || 0}% · Trend Efficiency: ${Math.round((regime.efficiency_ratio || 0) * 100)}%`;
 };

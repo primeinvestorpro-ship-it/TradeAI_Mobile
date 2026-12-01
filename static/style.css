@@ -2361,3 +2361,7 @@ tbody tr:hover {
 .bell-ringing {
   animation: bellRing 0.55s ease-in-out 2;
 }
+
+#marketRegimeBanner.hidden {
+  display: none !important;
+}

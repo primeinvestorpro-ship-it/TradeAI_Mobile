@@ -480,6 +480,87 @@ def _setup_universe_and_ticker(kite_client, settings, log, on_event, on_tick) ->
 # Option Chain Data Gathering (ATM +/- 5 strikes)
 # ---------------------------------------------------------------------------
 
+def compute_market_regime(
+    ticker: str,
+    nearest_expiry: Any,
+    spot_price: float,
+    ohlc: dict | None = None,
+    candles: list | None = None,
+    pcr: float | None = None,
+    today: datetime.date | None = None,
+) -> dict:
+    """
+    Detects Expiry Day, High Volatility, and Range-Bound / Choppy market regimes
+    and returns structured flags + trader warning messages.
+    """
+    today_dt = today or datetime.date.today()
+    is_expiry_day = str(nearest_expiry or "").strip() == str(today_dt)
+
+    ohlc = ohlc or {}
+    day_open = float(ohlc.get("open") or 0.0)
+    day_high = float(ohlc.get("high") or 0.0)
+    day_low = float(ohlc.get("low") or 0.0)
+
+    if candles:
+        if day_open <= 0:
+            day_open = float(candles[0].get("open") or 0.0)
+        c_high = max(float(c.get("high") or 0.0) for c in candles)
+        c_low = min(float(c.get("low") or 0.0) for c in candles if float(c.get("low") or 0.0) > 0) if any(float(c.get("low") or 0.0) > 0 for c in candles) else 0.0
+        if c_high > day_high:
+            day_high = c_high
+        if day_low <= 0 or (0 < c_low < day_low):
+            day_low = c_low
+
+    day_range = max(0.0, day_high - day_low)
+    day_range_pct = (day_range / spot_price * 100.0) if spot_price and spot_price > 0 and day_range > 0 else 0.0
+
+    avg_candle_pct = 0.0
+    if candles:
+        recent = candles[-12:]
+        pcts = [
+            ((float(c.get("high") or 0.0) - float(c.get("low") or 0.0)) / float(c.get("close") or 1.0)) * 100.0
+            for c in recent
+            if float(c.get("close") or 0.0) > 0
+        ]
+        if pcts:
+            avg_candle_pct = sum(pcts) / len(pcts)
+
+    deriv = resolve_derivative_name(ticker)
+    is_index = deriv in ("NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "NIFTYNXT50", "SENSEX", "BANKEX")
+    is_high_volatility = (day_range_pct >= 1.15 or avg_candle_pct >= 0.16) if is_index else (day_range_pct >= 2.50 or avg_candle_pct >= 0.30)
+
+    efficiency_ratio = (abs(spot_price - day_open) / day_range) if (day_range > 0 and day_open > 0 and spot_price > 0) else 1.0
+    pcr_balanced = (pcr is not None and 0.85 <= float(pcr) <= 1.15)
+    is_range_bound = (day_range_pct >= 0.20) and (
+        efficiency_ratio < 0.28 or (efficiency_ratio < 0.42 and pcr_balanced)
+    )
+
+    warnings = []
+    if is_expiry_day:
+        warnings.append(f"⚡ EXPIRY DAY ({today_dt}): Rapid gamma/theta swings — avoid sub-₹50 OTM options & oversized lots.")
+    if is_high_volatility:
+        warnings.append(f"🌪️ HIGH VOLATILITY: Intraday range {day_range_pct:.2f}% (5m avg swing {avg_candle_pct:.2f}%) — reduce lot size & buffer SL.")
+    if is_range_bound:
+        warnings.append(f"↔️ RANGE-BOUND / CHOPPY: Net move is {efficiency_ratio * 100:.0f}% of day range — high whipsaw risk for option buyers.")
+
+    if (is_expiry_day and (is_high_volatility or is_range_bound)) or (is_high_volatility and is_range_bound):
+        severity = "danger"
+    elif is_expiry_day or is_high_volatility or is_range_bound:
+        severity = "warning"
+    else:
+        severity = "ok"
+
+    return {
+        "is_expiry_day": is_expiry_day,
+        "is_high_volatility": is_high_volatility,
+        "is_range_bound": is_range_bound,
+        "day_range_pct": round(day_range_pct, 2),
+        "efficiency_ratio": round(efficiency_ratio, 2),
+        "severity": severity,
+        "warnings": warnings,
+    }
+
+
 def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, settings: dict = None, log=print, target_expiry: str = None, force_live: bool = False) -> dict:
     """
     Fetches the NFO/BFO option chain for ticker (stock or index, including SENSEX/BANKEX),
@@ -494,12 +575,16 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
     deriv_name = resolve_derivative_name(ticker)
     deriv_exch, spot_exch = resolve_exchanges(ticker)
 
-    if not spot_price or spot_price <= 0:
+    spot_ohlc = {}
+    if not spot_price or spot_price <= 0 or force_live:
         try:
             q = kite_client.get_quote([f"{spot_exch}:{spot_symbol}"])
-            spot_price = q[f"{spot_exch}:{spot_symbol}"]["last_price"]
+            sq = q.get(f"{spot_exch}:{spot_symbol}") or next(iter(q.values()), {})
+            if sq.get("last_price"):
+                spot_price = sq["last_price"]
+            spot_ohlc = sq.get("ohlc") or {}
         except Exception:
-            spot_price = 0.0
+            spot_price = spot_price or 0.0
 
     try:
         oc_res = kite_client.get_nfo_option_chain(
@@ -653,6 +738,25 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
             "pe": {"oi": pe_oi, "volume": pe_vol, "ltp": pe_price, "tradingsymbol": pe_instr.get("tradingsymbol", "")},
         })
 
+    spot_candles = None
+    try:
+        spot_instr = get_spot_instrument(kite_client, ticker)
+        if spot_instr and hasattr(kite_client, "get_intraday_history"):
+            now_dt = datetime.datetime.now()
+            start_dt = now_dt.replace(hour=9, minute=15, second=0, microsecond=0)
+            spot_candles = kite_client.get_intraday_history(spot_instr["instrument_token"], start_dt, now_dt, interval="5minute")
+    except Exception:
+        spot_candles = None
+
+    market_regime = compute_market_regime(
+        ticker=ticker,
+        nearest_expiry=nearest_expiry,
+        spot_price=spot_price,
+        ohlc=spot_ohlc,
+        candles=spot_candles,
+        pcr=oi_result.get("pcr"),
+    )
+
     return {
         "ticker": ticker.upper(),
         "exchange": deriv_exch,
@@ -682,6 +786,7 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
         "required_move_call": premium_result["required_move_call"],
         "required_move_put": premium_result["required_move_put"],
         "required_move_both": premium_result["required_move_both"],
+        "market_regime": market_regime,
         "rows": rows,
     }
 
@@ -808,6 +913,16 @@ def build_all_strikes_option_chain(
             "ce": {"tradingsymbol": ce_i.get("tradingsymbol", ""), "ltp": ce_ltp, "oi": ce_oi},
             "pe": {"tradingsymbol": pe_i.get("tradingsymbol", ""), "ltp": pe_ltp, "oi": pe_oi},
         })
+
+    spot_candles = None
+    try:
+        spot_instr = get_spot_instrument(kite_client, ticker)
+        if spot_instr and hasattr(kite_client, "get_intraday_history"):
+            now_dt = datetime.datetime.now()
+            start_dt = now_dt.replace(hour=9, minute=15, second=0, microsecond=0)
+            spot_candles = kite_client.get_intraday_history(spot_instr["instrument_token"], start_dt, now_dt, interval="5minute")
+    except Exception:
+        spot_candles = None
 
     return {
         "ticker": ticker.upper(),
