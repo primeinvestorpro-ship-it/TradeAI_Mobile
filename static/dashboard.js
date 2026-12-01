@@ -1733,6 +1733,7 @@ function _nextPopup() {
 // ── Render popup ───────────────────────────────
 function _showPopup(sig) {
   _currentPopupSig = sig;
+  window._currentPopupSig = sig;
   const isBull = sig.direction === 'BULLISH';
 
   // Header style
@@ -2265,7 +2266,7 @@ async function openSignal5mChart(sigIdOrObj) {
   } else if (typeof sigIdOrObj === 'string') {
     sig = _scannerSignals.find(s => s.id === sigIdOrObj) || (_currentPopupSig && _currentPopupSig.id === sigIdOrObj ? _currentPopupSig : null);
   }
-  if (!sig && window._currentPopupSig) sig = window._currentPopupSig;
+  if (!sig && (_currentPopupSig || window._currentPopupSig)) sig = _currentPopupSig || window._currentPopupSig;
   if (!sig) return;
 
   _activeSignalForChart = sig;
