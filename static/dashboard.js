@@ -84,13 +84,24 @@ function applyViewMode(mode) {
 
   if (mode === 'both') {
     if (hasScoreData && scoreDashboard) scoreDashboard.classList.remove('hidden');
-    if (hasOptionData && optionChainCard) optionChainCard.classList.remove('hidden');
+    if (optionChainCard) {
+      if (hasOptionData) optionChainCard.classList.remove('hidden');
+      else {
+        optionChainCard.classList.remove('hidden');
+        const t = (window._currentTicker || ($('tickerInput') ? $('tickerInput').value : '') || 'NIFTY').trim();
+        if (t) loadOptionChain(t);
+      }
+    }
   } else if (mode === 'futures') {
     if (hasScoreData && scoreDashboard) scoreDashboard.classList.remove('hidden');
     if (optionChainCard) optionChainCard.classList.add('hidden');
   } else if (mode === 'options') {
     if (scoreDashboard) scoreDashboard.classList.add('hidden');
-    if (hasOptionData && optionChainCard) optionChainCard.classList.remove('hidden');
+    if (optionChainCard) optionChainCard.classList.remove('hidden');
+    if (!hasOptionData) {
+      const t = (window._currentTicker || ($('tickerInput') ? $('tickerInput').value : '') || 'NIFTY').trim();
+      if (t) loadOptionChain(t);
+    }
   }
 }
 
@@ -523,11 +534,18 @@ function renderOptionChain(chainData) {
 
 function loadOptionChain(ticker) {
   if (!ticker) return;
-  fetch(`/api/option_chain?ticker=${encodeURIComponent(ticker)}`)
+  if (optionChainCard) optionChainCard.classList.remove('hidden');
+  const tbody = $('optionChainTableBody');
+  if (tbody && !hasOptionData) {
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center muted">Loading live 11-strike option chain...</td></tr>';
+  }
+  fetch(`/api/option_chain?ticker=${encodeURIComponent(ticker)}&force=1`)
     .then(r => r.json())
     .then(d => {
       if (d.ok && d.option_chain) {
         renderOptionChain(d.option_chain);
+      } else if (tbody && !hasOptionData) {
+        tbody.innerHTML = `<tr><td colspan="7" class="text-center muted">${d.error || 'Option chain unavailable'}</td></tr>`;
       }
     })
     .catch(() => {});
@@ -3700,6 +3718,12 @@ setInterval(refreshAccountsList, 5000);
 setTimeout(refreshAccountsList, 600);
 setInterval(refreshGuardianStatus, 2500);
 setTimeout(refreshGuardianStatus, 800);
+setTimeout(() => {
+  if (!hasOptionData) {
+    const t = (window._currentTicker || ($('tickerInput') ? $('tickerInput').value : '') || 'NIFTY').trim();
+    if (t) loadOptionChain(t);
+  }
+}, 900);
 
 
 // ── Profile Menu & Stock Theme Switcher ──────────────────────────────────────
