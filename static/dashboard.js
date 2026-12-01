@@ -4001,3 +4001,15 @@ window.placeAllStrikeManualOrder = async function(ticker, optType, strike, tradi
     alert(`Order failed: ${e.message}`);
   }
 };
+
+// ── Collapsible Strategy F & G Panels (Background Polling Remains Active) ────
+window.toggleStrategyPanel = function(cardId, btnId, baseLabel) {
+  const card = $(cardId);
+  const btn = $(btnId);
+  if (!card) return;
+  const isNowHidden = card.classList.toggle('hidden');
+  if (btn) {
+    btn.classList.toggle('active', !isNowHidden);
+    btn.textContent = `${baseLabel}: ${isNowHidden ? 'Show' : 'Hide'}`;
+  }
+};

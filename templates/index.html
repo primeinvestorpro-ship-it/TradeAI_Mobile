@@ -523,6 +523,10 @@
         <button id="viewBtnBoth" class="view-btn active" data-view="both">🟢 Both (Futures + Options)</button>
         <button id="viewBtnFutures" class="view-btn" data-view="futures">🔵 Futures Scorecard</button>
         <button id="viewBtnOptions" class="view-btn" data-view="options">🟣 Option Chain (11 Strikes)</button>
+        <span style="margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap;">
+          <button id="btnToggleStrategyF" type="button" class="view-btn" onclick="toggleStrategyPanel('sustainedBreakoutCard','btnToggleStrategyF','⚡ Strategy F')">⚡ Strategy F: Show</button>
+          <button id="btnToggleStrategyG" type="button" class="view-btn" onclick="toggleStrategyPanel('gtiTraderCard','btnToggleStrategyG','👑 Strategy G: GTI')">👑 Strategy G: GTI: Show</button>
+        </span>
       </div>
 
       <!-- Trade Score Dashboard -->
@@ -731,7 +735,7 @@
       </section>
 
       <!-- Strategy F: NIFTY 50 Sustained Breakout + F&O OI Confirmation Dashboard -->
-      <section id="sustainedBreakoutCard" class="card mt-8">
+      <section id="sustainedBreakoutCard" class="card mt-8 hidden">
         <div class="scanner-signals-header" style="flex-wrap:wrap;gap:10px;">
           <h3 class="card-title" style="color:#0891b2;display:flex;align-items:center;gap:6px;">
             ⚡ NIFTY 50: Sustained Breakout &amp; F&amp;O Confluence Scanner
@@ -896,7 +900,7 @@
       </section>
 
       <!-- Strategy G: GTI Smart Money Trader & Signal Engine -->
-      <section id="gtiTraderCard" class="card mt-8">
+      <section id="gtiTraderCard" class="card mt-8 hidden">
         <div class="scanner-signals-header" style="flex-wrap:wrap;gap:10px;">
           <h3 class="card-title" style="color:#d97706;display:flex;align-items:center;gap:6px;">
             👑 Strategy G: GTI Smart Money Trader
@@ -1625,6 +1629,6 @@
     </div>
   </div>
 
-  <script src="/static/dashboard.js?v=5.0"></script>
+  <script src="/static/dashboard.js?v=5.1"></script>
 </body>
 </html>
