@@ -15,7 +15,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=3.2" />
+  <link rel="stylesheet" href="/static/style.css?v=3.3" />
 </head>
 <body>
   <!-- Top bar -->
@@ -135,7 +135,6 @@
       </div>
       <div class="argon-header-actions">
         <a href="/static/TradeAI.apk" download class="argon-pill-btn" style="background:rgba(45,206,137,0.15);color:#2dce89;border-color:rgba(45,206,137,0.4);text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Download TradeAI Android APK">📱 Android APK</a>
-        <button class="argon-pill-btn" onclick="document.getElementById('tickerInput').focus()">New</button>
         <div class="quick-filters-wrap" id="quickFiltersWrap" style="position:relative;display:inline-block;">
           <button id="btnQuickFilters" class="argon-pill-btn" onclick="toggleQuickFilters(event)">Filters ▾</button>
           <div id="quickFiltersDropdown" class="bell-dropdown hidden" style="width:240px;right:0;top:calc(100% + 8px);">
@@ -202,9 +201,6 @@
           <button id="btnLong" class="btn btn-long" disabled>▲ LONG</button>
           <button id="btnShort" class="btn btn-short" disabled>▼ SHORT</button>
         </div>
-        <button type="button" id="btnOpenAllStrikes" class="btn btn-primary btn-sm mt-8" onclick="openAllStrikesModal()" style="width:100%;font-weight:700;font-size:11px;">
-          🔍 All Option Strikes &amp; Signals
-        </button>
       </section>
 
       

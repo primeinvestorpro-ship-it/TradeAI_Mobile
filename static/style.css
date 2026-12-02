@@ -2365,3 +2365,123 @@ tbody tr:hover {
 #marketRegimeBanner.hidden {
   display: none !important;
 }
+
+/* ── Comprehensive Visibility & Contrast Fixes Across All Themes ────────────── */
+.main-layout {
+  background: transparent !important;
+}
+
+.sidebar {
+  background: transparent !important;
+  border-right: 1px solid var(--th-border) !important;
+}
+
+.view-switcher-bar {
+  background: var(--th-card) !important;
+  border: 1px solid var(--th-border) !important;
+  box-shadow: 0 6px 20px rgba(5, 3, 12, 0.25) !important;
+}
+
+.switcher-label {
+  color: var(--th-muted) !important;
+}
+
+.view-btn {
+  background: var(--th-surface) !important;
+  color: var(--th-text) !important;
+  border: 1px solid var(--th-border) !important;
+}
+
+.view-btn:hover {
+  background: var(--th-hover) !important;
+  color: var(--th-title) !important;
+  border-color: var(--th-accent) !important;
+}
+
+.view-btn.active {
+  background: var(--th-accent-grad) !important;
+  color: #ffffff !important;
+  border-color: transparent !important;
+}
+
+.btn-secondary {
+  background: var(--th-surface) !important;
+  color: var(--th-text) !important;
+  border: 1px solid var(--th-input-border) !important;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--th-hover) !important;
+  color: var(--th-title) !important;
+  border-color: var(--th-accent) !important;
+}
+
+.argon-pill-btn {
+  background: var(--th-input) !important;
+  color: var(--th-btn-text) !important;
+  border: 1px solid var(--th-input-border) !important;
+}
+
+.argon-pill-btn:hover {
+  background: var(--th-hover) !important;
+  color: var(--th-title) !important;
+}
+
+.ticker-pill:hover {
+  background: var(--th-accent) !important;
+  color: #ffffff !important;
+  border-color: var(--th-accent) !important;
+}
+
+.opt-tag {
+  background: var(--th-surface) !important;
+  color: var(--th-text) !important;
+  border: 1px solid var(--th-input-border) !important;
+}
+
+.opt-tag-atm {
+  background: var(--th-accent-soft) !important;
+  color: var(--th-title) !important;
+  border-color: var(--th-accent) !important;
+}
+
+.f-workflow-flow,
+.f-step {
+  background: var(--th-surface) !important;
+  color: var(--th-text) !important;
+  border-color: var(--th-border) !important;
+}
+
+.scanner-popup,
+.scanner-popup-body,
+.scanner-popup-actions {
+  background: var(--th-card) !important;
+  color: var(--th-text) !important;
+  border-color: var(--th-border) !important;
+}
+
+.popup-meta-cell,
+.popup-atm-card,
+.popup-conditions-card,
+.popup-detailed-values {
+  background: var(--th-surface) !important;
+  color: var(--th-text) !important;
+  border-color: var(--th-border) !important;
+}
+
+.popup-cell-label,
+.popup-input-label,
+.popup-qty-label {
+  color: var(--th-muted) !important;
+}
+
+.popup-cell-val,
+.popup-trade-details {
+  color: var(--th-title) !important;
+}
+
+.popup-trade-confirm {
+  background: var(--th-accent-soft) !important;
+  border-color: var(--th-accent) !important;
+  color: var(--th-text) !important;
+}
