@@ -532,6 +532,8 @@
           <button id="btnToggleStrategyF" type="button" class="view-btn" onclick="toggleStrategyPanel('sustainedBreakoutCard','btnToggleStrategyF','⚡ Strategy F')">⚡ Strategy F: Show</button>
           <button id="btnToggleStrategyG" type="button" class="view-btn" onclick="toggleStrategyPanel('gtiTraderCard','btnToggleStrategyG','👑 Strategy G: GTI')">👑 Strategy G: GTI: Show</button>
           <button id="btnOpenJournal" type="button" class="view-btn" onclick="openJournalModal()" style="border-color:rgba(139,92,246,0.45);">📓 Journal &amp; P&amp;L</button>
+          <button id="btnOpenWhatsApp" type="button" class="view-btn" onclick="openWhatsAppModal()" style="border-color:rgba(16,185,129,0.45);">📲 WhatsApp</button>
+          <button id="btnOpenChartink" type="button" class="view-btn" onclick="openChartinkModal()" style="border-color:rgba(56,189,248,0.45);">📡 Chartink</button>
         </span>
       </div>
 
@@ -1698,6 +1700,115 @@
     </div>
   </div>
 
-  <script src="/static/dashboard.js?v=5.6"></script>
+  <!-- WhatsApp Alerts Modal -->
+  <div id="whatsappModal" class="modal-overlay hidden" style="position:fixed;inset:0;background:rgba(5,3,12,0.8);z-index:1330;display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="modal-card" style="width:min(540px,95vw);border-radius:14px;padding:18px;border:1px solid var(--th-border);display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--th-border);padding-bottom:8px;">
+        <h3 style="margin:0;font-size:15px;font-weight:800;">📲 WhatsApp Popup &amp; Risk Alerts</h3>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="closeWhatsAppModal()">✕ Close</button>
+      </div>
+      <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;">
+        <input type="checkbox" id="waEnabled" /> Enable WhatsApp Alerts
+      </label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
+        <div>
+          <label class="muted" style="font-size:10px;font-weight:700;">PROVIDER</label>
+          <select id="waProvider" onchange="toggleWaProviderFields()" style="width:100%;padding:6px;border-radius:6px;margin-top:3px;">
+            <option value="callmebot">CallMeBot (Free / 2-Min Setup)</option>
+            <option value="meta_cloud">Meta WhatsApp Cloud API</option>
+          </select>
+        </div>
+        <div>
+          <label class="muted" style="font-size:10px;font-weight:700;">WHATSAPP NUMBER (WITH 91)</label>
+          <input id="waPhone" type="text" placeholder="919876543210" style="width:100%;padding:6px;border-radius:6px;margin-top:3px;" />
+        </div>
+      </div>
+      <div>
+        <label class="muted" style="font-size:10px;font-weight:700;">API KEY / BEARER TOKEN</label>
+        <input id="waApiKey" type="password" placeholder="Paste CallMeBot apikey or Meta token" style="width:100%;padding:6px;border-radius:6px;margin-top:3px;" />
+      </div>
+      <div id="waPhoneIdWrap" class="hidden">
+        <label class="muted" style="font-size:10px;font-weight:700;">META PHONE NUMBER ID</label>
+        <input id="waPhoneNumberId" type="text" placeholder="Meta Phone Number ID" style="width:100%;padding:6px;border-radius:6px;margin-top:3px;" />
+      </div>
+      <div id="waCallMeBotHint" style="font-size:11px;padding:8px;border-radius:8px;background:var(--th-surface);border:1px solid var(--th-border);color:var(--th-muted);">
+        <strong>CallMeBot 2-Min Setup:</strong> Save <code>+34 644 71 81 99</code> in WhatsApp, send <code>I allow callmebot to send me messages</code>, and paste the apikey you receive.
+      </div>
+      <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:12px;">
+        <label><input type="checkbox" id="waEvScanner" checked /> Scanner Popups</label>
+        <label><input type="checkbox" id="waEvOrders" checked /> Orders</label>
+        <label><input type="checkbox" id="waEvGuardian" checked /> Guardian SL/Target</label>
+        <label><input type="checkbox" id="waEvChartink" checked /> Chartink Alerts</label>
+      </div>
+      <div id="waStatusMsg" class="muted" style="font-size:11px;"></div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+        <button type="button" class="btn btn-sm btn-secondary" onclick="testWhatsAppAlert()">🧪 Send Test</button>
+        <button type="button" class="btn btn-sm btn-primary" onclick="saveWhatsAppConfig()">💾 Save Settings</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Chartink Webhook Integration Modal -->
+  <div id="chartinkModal" class="modal-overlay hidden" style="position:fixed;inset:0;background:rgba(5,3,12,0.8);z-index:1330;display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="modal-card" style="width:min(760px,96vw);max-height:88vh;overflow-y:auto;border-radius:14px;padding:18px;border:1px solid var(--th-border);display:flex;flex-direction:column;gap:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--th-border);padding-bottom:8px;">
+        <div>
+          <h3 style="margin:0;font-size:15px;font-weight:800;">📡 Chartink Webhook Integration</h3>
+          <div class="muted" style="font-size:11px;">Default Mode: Alert + WhatsApp + 1-Click Confirm (Semi-Auto)</div>
+        </div>
+        <button type="button" class="btn btn-sm btn-secondary" onclick="closeChartinkModal()">✕ Close</button>
+      </div>
+      <div style="padding:8px 10px;border-radius:8px;background:var(--th-surface);border:1px solid var(--th-border);font-size:11px;">
+        <div class="muted" style="font-weight:700;margin-bottom:4px;">WEBHOOK URL (Paste into Chartink.com Alert Webhook)</div>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input id="ciWebhookUrl" type="text" readonly style="flex:1;padding:5px 8px;border-radius:6px;font-size:11px;" />
+          <button type="button" class="btn btn-sm btn-secondary" onclick="copyChartinkWebhook()">📋 Copy</button>
+        </div>
+        <div class="muted" style="font-size:10px;margin-top:4px;">Tip: For Chartink.com cloud to reach your local PC, run <code>cloudflared tunnel --url http://127.0.0.1:5050</code> and replace <code>http://127.0.0.1:5050</code> with the tunnel HTTPS URL.</div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;font-size:12px;">
+        <div>
+          <label class="muted" style="font-size:10px;font-weight:700;">STRATEGY NAME</label>
+          <input id="ciName" type="text" style="width:100%;padding:5px;border-radius:6px;margin-top:2px;" />
+        </div>
+        <div>
+          <label class="muted" style="font-size:10px;font-weight:700;">DIRECTION</label>
+          <select id="ciDirection" style="width:100%;padding:5px;border-radius:6px;margin-top:2px;">
+            <option value="BULLISH">BULLISH (ATM CE)</option>
+            <option value="BEARISH">BEARISH (ATM PE)</option>
+          </select>
+        </div>
+        <div>
+          <label class="muted" style="font-size:10px;font-weight:700;">EXECUTION MODE</label>
+          <select id="ciExecMode" style="width:100%;padding:5px;border-radius:6px;margin-top:2px;">
+            <option value="confirm">Alert + WhatsApp + 1-Click Confirm</option>
+            <option value="auto">Auto-Execute (ATM Option)</option>
+          </select>
+        </div>
+        <div>
+          <label class="muted" style="font-size:10px;font-weight:700;">ACCOUNT</label>
+          <select id="ciAccount" style="width:100%;padding:5px;border-radius:6px;margin-top:2px;">
+            <option value="primary">Primary</option>
+            <option value="acc_2">Sathish (acc_2)</option>
+          </select>
+        </div>
+      </div>
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <span id="ciStatusMsg" class="muted" style="font-size:11px;"></span>
+        <div style="display:flex;gap:8px;">
+          <button type="button" class="btn btn-sm btn-secondary" onclick="testChartinkWebhook()">🧪 Test Webhook (RELIANCE)</button>
+          <button type="button" class="btn btn-sm btn-primary" onclick="saveChartinkStrategy()">💾 Save Strategy</button>
+        </div>
+      </div>
+      <div class="table-container" style="max-height:180px;overflow-y:auto;">
+        <table>
+          <thead><tr><th>Time</th><th>Symbol</th><th>Dir</th><th>Price</th><th>Option</th><th>Mode</th></tr></thead>
+          <tbody id="ciLogsBody"><tr><td colspan="6" class="text-center muted">No Chartink triggers yet.</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/dashboard.js?v=5.7"></script>
 </body>
 </html>

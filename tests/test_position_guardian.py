@@ -413,3 +413,31 @@ def test_daily_journal_pairing_and_review(tmp_path, monkeypatch):
     jpath, mpath = trade_journal.save_daily_journal(entry)
     assert trade_journal.load_daily_journal("2026-12-01")["user_notes"] == "Wait until 09:35"
     assert len(trade_journal.list_journal_dates()) == 1
+
+
+def test_whatsapp_notifier_dedup_and_chartink_parser():
+    import alerts_notifier
+    import chartink_handler
+
+    store = {}
+    notifier = alerts_notifier.WhatsAppNotifier(
+        settings_loader=lambda: store,
+        settings_saver=lambda s: store.update(s),
+        log=lambda m: None,
+        min_interval_sec=0.0,
+    )
+    notifier.update_config({"enabled": True, "provider": "callmebot", "phone": "919876543210", "api_key": "123456"})
+    assert notifier.get_config()["enabled"] is True
+
+    # Chartink parser
+    parsed = chartink_handler.parse_chartink_payload({
+        "stocks": "RELIANCE, INFY",
+        "trigger_prices": "1380.5, 1520.0",
+        "scan_name": "Breakout Scan",
+    })
+    assert len(parsed) == 2
+    assert parsed[0]["symbol"] == "RELIANCE"
+    assert parsed[0]["trigger_price"] == 1380.5
+    assert parsed[1]["symbol"] == "INFY"
+    assert chartink_handler.check_and_mark_cooldown("s1", "RELIANCE", cooldown_sec=60) is True
+    assert chartink_handler.check_and_mark_cooldown("s1", "RELIANCE", cooldown_sec=60) is False

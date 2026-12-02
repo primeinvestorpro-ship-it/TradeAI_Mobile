@@ -46,6 +46,8 @@ import ai_orchestrator
 import position_guardian
 import account_manager
 import trade_journal
+import alerts_notifier
+import chartink_handler
 from kite_client import KiteClient, extract_request_token, load_cached_access_token, set_callback_result
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -120,12 +122,19 @@ def _ensure_guardian_started(client, account_id="primary"):
 
         g = acc_entry.get("guardian")
         if g is None:
+            def _on_gd_alert(al, aid=acc_id):
+                socketio.emit("guardian_alert", {**al, "account_id": aid})
+                try:
+                    WHATSAPP_NOTIFIER.notify_guardian_alert(al, account_id=aid)
+                except Exception:
+                    pass
+
             g = position_guardian.PositionGuardian(
                 kite_client=client,
                 settings_loader=acc_loader,
                 settings_saver=acc_saver,
                 on_update=lambda st, aid=acc_id: socketio.emit("guardian_update", {**st, "account_id": aid}),
-                on_alert=lambda al, aid=acc_id: socketio.emit("guardian_alert", {**al, "account_id": aid}),
+                on_alert=_on_gd_alert,
                 log=_make_log(),
             )
             acc_entry["guardian"] = g
@@ -1108,7 +1117,12 @@ def scanner_start():
         return obj
 
     def _on_signal(sig):
-        socketio.emit("scanner_signal", _json_safe(sig))
+        safe_sig = _json_safe(sig)
+        socketio.emit("scanner_signal", safe_sig)
+        try:
+            WHATSAPP_NOTIFIER.notify_scanner_signal(safe_sig)
+        except Exception:
+            pass
 
     def _on_signal_reversed(data):
         socketio.emit("scanner_signal_reversed", _json_safe(data))
@@ -1494,6 +1508,7 @@ def option_manual_order():
                     **res, "account_id": aid, "label": label,
                     "source": "manual_option_chain",
                 })
+                WHATSAPP_NOTIFIER.notify_order_placed({**res, "account_id": aid, "label": label})
             except Exception:
                 pass
             return {"ok": True, "order_id": order_id, "result": res, "account_id": aid, "label": label}
@@ -1948,6 +1963,174 @@ def _try_restore_session():
                 with STATE_LOCK:
                     STATE["kite_client"] = None
                     STATE["logged_in"] = False
+
+
+# ---------------------------------------------------------------------------
+# WhatsApp Alerts & Chartink Integration Routes
+# ---------------------------------------------------------------------------
+
+WHATSAPP_NOTIFIER = alerts_notifier.WhatsAppNotifier(
+    settings_loader=lambda: load_settings(),
+    settings_saver=lambda s: save_settings(s),
+    log=print,
+)
+_CHARTINK_LOGS = []
+
+
+@app.route("/api/alerts/whatsapp", methods=["GET", "POST"])
+def whatsapp_alerts_route():
+    if request.method == "GET":
+        return jsonify({"ok": True, **WHATSAPP_NOTIFIER.get_status()})
+    incoming = request.get_json(force=True, silent=True) or {}
+    cfg = WHATSAPP_NOTIFIER.update_config(incoming)
+    return jsonify({"ok": True, "config": cfg, **WHATSAPP_NOTIFIER.get_status()})
+
+
+@app.route("/api/alerts/whatsapp/test", methods=["POST"])
+def whatsapp_test_route():
+    incoming = request.get_json(force=True, silent=True) or {}
+    cfg = WHATSAPP_NOTIFIER.get_config()
+    if incoming.get("phone"):
+        cfg["phone"] = incoming["phone"]
+    if incoming.get("api_key"):
+        cfg["api_key"] = incoming["api_key"]
+    if incoming.get("provider"):
+        cfg["provider"] = incoming["provider"]
+    if incoming.get("phone_number_id"):
+        cfg["phone_number_id"] = incoming["phone_number_id"]
+    msg = f"✅ TradeAI WhatsApp Alert Connected! ({datetime.datetime.now().strftime('%H:%M:%S')})"
+    res = WHATSAPP_NOTIFIER.send_sync(msg, cfg=cfg)
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route("/api/chartink/strategies", methods=["GET", "POST"])
+def chartink_strategies_route():
+    if request.method == "GET":
+        return jsonify({"ok": True, "strategies": chartink_handler.load_strategies(), "logs": _CHARTINK_LOGS[:20]})
+    incoming = request.get_json(force=True, silent=True) or {}
+    strat = chartink_handler.upsert_strategy(incoming)
+    return jsonify({"ok": True, "strategy": strat, "strategies": chartink_handler.load_strategies()})
+
+
+def _process_chartink_webhook(strat, payload, is_test=False):
+    items = chartink_handler.parse_chartink_payload(payload)
+    if not items:
+        return {"ok": False, "error": "No stocks found in Chartink payload."}
+
+    with STATE_LOCK:
+        kite_client = STATE.get("kite_client")
+    log = _make_log()
+    direction = strat.get("direction", "BULLISH").upper()
+    opt_type = "CE" if direction == "BULLISH" else "PE"
+    triggered = []
+
+    for item in items[:5]:
+        sym = item["symbol"]
+        if not is_test and not chartink_handler.check_and_mark_cooldown(strat["id"], sym, int(strat.get("cooldown_sec") or 300)):
+            continue
+
+        spot_px = item["trigger_price"]
+        atm_opt = {}
+        if kite_client:
+            try:
+                oc = futures_engine.build_option_chain_data(kite_client, sym, spot_price=spot_px or None, log=log)
+                if oc and oc.get("rows"):
+                    spot_px = oc.get("spot_price") or spot_px
+                    atm_row = next((r for r in oc["rows"] if r.get("is_atm")), oc["rows"][len(oc["rows"]) // 2])
+                    leg = atm_row.get("ce" if opt_type == "CE" else "pe") or {}
+                    atm_opt = {
+                        "tradingsymbol": leg.get("tradingsymbol", ""),
+                        "strike": atm_row.get("strike"),
+                        "option_type": opt_type,
+                        "ltp": leg.get("ltp"),
+                        "expiry": oc.get("nearest_expiry"),
+                        "lot_size": oc.get("lot_size", 1),
+                    }
+            except Exception:
+                pass
+
+        sig = {
+            "id": f"ci_{sym}_{int(time.time() * 1000)}",
+            "source": "chartink",
+            "strategy_label": f"Chartink: {item['scan_name']}",
+            "symbol": sym,
+            "direction": direction,
+            "spot_price": spot_px,
+            "timestamp": datetime.datetime.now().isoformat(),
+            "atm_option": atm_opt,
+            "confluence_score": 85,
+            "values": {"scan_name": item["scan_name"], "triggered_at": item["triggered_at"]},
+        }
+        socketio.emit("scanner_signal", sig)
+        WHATSAPP_NOTIFIER.notify_chartink_alert(sig)
+
+        auto_res = None
+        if strat.get("execution_mode") == "auto" and atm_opt.get("tradingsymbol"):
+            acc_id = strat.get("account_id") or "primary"
+            c, g_acc = _get_guardian_for_account(acc_id)
+            if c:
+                qty = max(1, int(strat.get("lots") or 1)) * max(1, int(atm_opt.get("lot_size") or 1))
+                try:
+                    auto_res = c.place_market_order(
+                        tradingsymbol=atm_opt["tradingsymbol"],
+                        exchange="NFO",
+                        transaction_type="BUY",
+                        quantity=qty,
+                        product="MIS",
+                    )
+                    if g_acc:
+                        g_acc.register_order(atm_opt["tradingsymbol"], "NFO", "BUY", qty, "MIS", dry_run=bool(auto_res.get("dry_run")))
+                    WHATSAPP_NOTIFIER.notify_order_placed({**auto_res, "account_id": acc_id, "label": acc_id})
+                except Exception as exc_o:
+                    auto_res = {"ok": False, "error": str(exc_o)}
+
+        entry_log = {
+            "time": datetime.datetime.now().strftime("%H:%M:%S"),
+            "strategy": strat.get("name"),
+            "symbol": sym,
+            "direction": direction,
+            "price": spot_px,
+            "option": atm_opt.get("tradingsymbol", ""),
+            "mode": strat.get("execution_mode", "confirm"),
+            "auto_order": auto_res,
+        }
+        _CHARTINK_LOGS.insert(0, entry_log)
+        if len(_CHARTINK_LOGS) > 30:
+            del _CHARTINK_LOGS[30:]
+        triggered.append(entry_log)
+
+    return {"ok": True, "triggered": triggered, "count": len(triggered)}
+
+
+@app.route("/api/chartink/webhook/<strategy_id>", methods=["POST"])
+def chartink_webhook_route(strategy_id):
+    strat = chartink_handler.get_strategy(strategy_id)
+    if not strat:
+        return jsonify({"ok": False, "error": "Unknown Chartink strategy"}), 404
+    if not strat.get("enabled", True):
+        return jsonify({"ok": False, "error": "Strategy is disabled"}), 403
+    req_token = (request.args.get("token") or request.headers.get("X-Chartink-Token") or "").strip()
+    if strat.get("token") and req_token != strat.get("token"):
+        return jsonify({"ok": False, "error": "Invalid webhook token"}), 401
+    payload = request.get_json(force=True, silent=True) or {}
+    res = _process_chartink_webhook(strat, payload, is_test=False)
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route("/api/chartink/test/<strategy_id>", methods=["POST"])
+def chartink_test_route(strategy_id):
+    strat = chartink_handler.get_strategy(strategy_id)
+    if not strat:
+        return jsonify({"ok": False, "error": "Unknown Chartink strategy"}), 404
+    incoming = request.get_json(force=True, silent=True) or {}
+    payload = {
+        "stocks": incoming.get("stocks") or "RELIANCE",
+        "trigger_prices": incoming.get("trigger_prices") or "0",
+        "scan_name": strat.get("name") or "Chartink Test Scan",
+        "triggered_at": datetime.datetime.now().strftime("%H:%M:%S"),
+    }
+    res = _process_chartink_webhook(strat, payload, is_test=True)
+    return jsonify(res), (200 if res.get("ok") else 400)
 
 
 # ---------------------------------------------------------------------------

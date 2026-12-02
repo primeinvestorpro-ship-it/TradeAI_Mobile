@@ -1,0 +1,222 @@
+"""
+alerts_notifier.py — Non-blocking WhatsApp Alert Notifier (CallMeBot & Meta Cloud API).
+
+Runs a background daemon worker queue so WhatsApp HTTP calls never block
+order execution or PositionGuardian polling.
+"""
+
+from __future__ import annotations
+
+import queue
+import threading
+import time
+from typing import Any, Callable, Dict, Optional
+from urllib.parse import quote_plus
+
+import requests
+
+DEFAULT_WHATSAPP_CONFIG: Dict[str, Any] = {
+    "enabled": False,
+    "provider": "callmebot",  # "callmebot" | "meta_cloud"
+    "phone": "",
+    "api_key": "",
+    "phone_number_id": "",
+    "events": {
+        "scanner_signal": True,
+        "order_placed": True,
+        "guardian_alert": True,
+        "chartink": True,
+    },
+}
+
+
+class WhatsAppNotifier:
+    """Thread-safe background WhatsApp notifier with rate limiting & dedup."""
+
+    def __init__(
+        self,
+        settings_loader: Callable[[], Dict[str, Any]],
+        settings_saver: Optional[Callable[[Dict[str, Any]], None]] = None,
+        log: Callable[[str], None] = print,
+        min_interval_sec: float = 2.0,
+    ) -> None:
+        self.settings_loader = settings_loader
+        self.settings_saver = settings_saver
+        self.log = log
+        self.min_interval_sec = min_interval_sec
+
+        self._queue: queue.Queue = queue.Queue(maxsize=100)
+        self._dedup: Dict[str, float] = {}
+        self._lock = threading.Lock()
+        self._last_sent_ts = 0.0
+        self._last_error: Optional[str] = None
+        self._sent_count = 0
+
+        self._worker = threading.Thread(target=self._run, name="WhatsAppNotifier", daemon=True)
+        self._worker.start()
+
+    def get_config(self) -> Dict[str, Any]:
+        settings = self.settings_loader() or {}
+        raw = settings.get("whatsapp") or {}
+        cfg = {
+            **DEFAULT_WHATSAPP_CONFIG,
+            **{k: v for k, v in raw.items() if k != "events"},
+            "events": {**DEFAULT_WHATSAPP_CONFIG["events"], **(raw.get("events") or {})},
+        }
+        return cfg
+
+    def update_config(self, updates: Dict[str, Any]) -> Dict[str, Any]:
+        settings = dict(self.settings_loader() or {})
+        cur = self.get_config()
+        for k in ("enabled", "provider", "phone", "api_key", "phone_number_id"):
+            if k in updates:
+                cur[k] = bool(updates[k]) if k == "enabled" else str(updates[k] or "").strip()
+        if isinstance(updates.get("events"), dict):
+            for ek, ev in updates["events"].items():
+                if ek in cur["events"]:
+                    cur["events"][ek] = bool(ev)
+        settings["whatsapp"] = cur
+        if self.settings_saver:
+            self.settings_saver(settings)
+        return cur
+
+    def get_status(self) -> Dict[str, Any]:
+        cfg = self.get_config()
+        return {
+            "enabled": cfg["enabled"],
+            "provider": cfg["provider"],
+            "configured": bool(cfg["phone"] and cfg["api_key"]),
+            "sent_count": self._sent_count,
+            "last_error": self._last_error,
+            "config": {
+                **cfg,
+                "api_key_masked": ("***" + cfg["api_key"][-4:]) if len(cfg.get("api_key", "")) > 4 else ("***" if cfg.get("api_key") else ""),
+            },
+        }
+
+    def send_sync(self, text: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Sends a WhatsApp message synchronously; used by test button & worker."""
+        cfg = cfg or self.get_config()
+        phone = "".join(ch for ch in str(cfg.get("phone") or "") if ch.isdigit())
+        api_key = str(cfg.get("api_key") or "").strip()
+        provider = str(cfg.get("provider") or "callmebot").strip().lower()
+
+        if not phone or not api_key:
+            return {"ok": False, "error": "Phone number and API Key/Token are required."}
+
+        try:
+            if provider == "meta_cloud":
+                pn_id = str(cfg.get("phone_number_id") or "").strip()
+                if not pn_id:
+                    return {"ok": False, "error": "Meta Phone Number ID is required."}
+                url = f"https://graph.facebook.com/v20.0/{pn_id}/messages"
+                headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
+                body = {
+                    "messaging_product": "whatsapp",
+                    "to": phone,
+                    "type": "text",
+                    "text": {"body": text[:4096]},
+                }
+                resp = requests.post(url, json=body, headers=headers, timeout=10)
+            else:
+                url = f"https://api.callmebot.com/whatsapp.php?phone={phone}&text={quote_plus(text[:1500])}&apikey={quote_plus(api_key)}"
+                resp = requests.get(url, timeout=10)
+
+            if resp.status_code >= 400:
+                err = f"HTTP {resp.status_code}: {resp.text[:200]}"
+                self._last_error = err
+                return {"ok": False, "error": err}
+
+            self._last_error = None
+            self._sent_count += 1
+            return {"ok": True, "provider": provider}
+        except Exception as exc:  # noqa: BLE001
+            self._last_error = str(exc)
+            return {"ok": False, "error": str(exc)}
+
+    def enqueue(self, event_key: str, text: str, dedup_key: Optional[str] = None, cooldown_sec: float = 60.0) -> bool:
+        cfg = self.get_config()
+        if not cfg.get("enabled"):
+            return False
+        if not cfg.get("events", {}).get(event_key, True):
+            return False
+        if not cfg.get("phone") or not cfg.get("api_key"):
+            return False
+
+        now = time.time()
+        if dedup_key:
+            with self._lock:
+                prev = self._dedup.get(dedup_key, 0.0)
+                if now - prev < cooldown_sec:
+                    return False
+                self._dedup[dedup_key] = now
+
+        try:
+            self._queue.put_nowait(text)
+            return True
+        except queue.Full:
+            return False
+
+    def _run(self) -> None:
+        while True:
+            text = self._queue.get()
+            try:
+                now = time.time()
+                wait = self.min_interval_sec - (now - self._last_sent_ts)
+                if wait > 0:
+                    time.sleep(wait)
+                res = self.send_sync(text)
+                self._last_sent_ts = time.time()
+                if not res.get("ok"):
+                    self.log(f"[whatsapp] Alert send failed: {res.get('error')}")
+            except Exception as exc:  # noqa: BLE001
+                self.log(f"[whatsapp] Worker error: {exc!r}")
+            finally:
+                self._queue.task_done()
+
+    # ── Formatted Event Helpers ──────────────────────────────────────────────
+
+    def notify_scanner_signal(self, sig: Dict[str, Any]) -> bool:
+        sym = str(sig.get("symbol") or "NIFTY").upper()
+        direction = str(sig.get("direction") or (sig.get("signal") or {}).get("direction") or "").upper()
+        spot = sig.get("spot_price")
+        atm = sig.get("atm_option") or {}
+        atm_sym = atm.get("tradingsymbol") or atm.get("symbol") or ""
+        atm_ltp = atm.get("ltp")
+        strat = sig.get("strategy_label") or sig.get("strategy") or sig.get("source") or "Scanner"
+        score = sig.get("confluence_score") or sig.get("score")
+
+        lines = [f"📊 *TradeAI Signal: {sym} ({direction})*", f"Strategy: {strat}"]
+        if spot is not None:
+            lines.append(f"Spot LTP: ₹{spot}")
+        if atm_sym:
+            lines.append(f"Option: {atm_sym}" + (f" @ ₹{atm_ltp}" if atm_ltp is not None else ""))
+        if score is not None:
+            lines.append(f"Score: {score}/100")
+        return self.enqueue("scanner_signal", "\n".join(lines), dedup_key=f"sig:{sym}:{direction}", cooldown_sec=120.0)
+
+    def notify_order_placed(self, info: Dict[str, Any]) -> bool:
+        sym = info.get("tradingsymbol") or ""
+        side = info.get("transaction_type") or ""
+        qty = info.get("quantity") or ""
+        acc = info.get("label") or info.get("account_id") or ""
+        mode = "DRY RUN" if info.get("dry_run") else "LIVE"
+        oid = info.get("order_id") or ""
+        text = f"⚡ *Order {mode}*\n{side} {qty} × {sym}\nAccount: {acc}\nOrder ID: {oid}"
+        return self.enqueue("order_placed", text)
+
+    def notify_guardian_alert(self, alert: Dict[str, Any], account_id: str = "") -> bool:
+        atype = alert.get("type") or "RISK_ALERT"
+        reason = alert.get("reason") or ""
+        text = f"🛡️ *Guardian Alert [{account_id or 'primary'}]*\nType: {atype}\n{reason}"
+        return self.enqueue("guardian_alert", text, dedup_key=f"gd:{account_id}:{atype}:{reason[:30]}", cooldown_sec=15.0)
+
+    def notify_chartink_alert(self, payload: Dict[str, Any]) -> bool:
+        sym = payload.get("symbol") or ""
+        px = payload.get("spot_price") or ""
+        scan = payload.get("scan_name") or "Chartink Scan"
+        direction = payload.get("direction") or "BULLISH"
+        atm = payload.get("atm_option") or {}
+        atm_txt = f"\nATM Option: {atm.get('tradingsymbol')} @ ₹{atm.get('ltp')}" if atm.get("tradingsymbol") else ""
+        text = f"📡 *Chartink Alert ({direction})*\nScan: {scan}\nStock: {sym} @ ₹{px}{atm_txt}\n👉 Open dashboard for 1-Click Confirm"
+        return self.enqueue("chartink", text, dedup_key=f"ci:{scan}:{sym}", cooldown_sec=60.0)

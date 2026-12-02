@@ -4173,3 +4173,140 @@ window.saveJournalEntry = async function(pushGithub) {
     if (statusEl) statusEl.textContent = `❌ ${e.message}`;
   }
 };
+
+// ── WhatsApp Alerts & Chartink Integration Modals ────────────────────────────
+window.openWhatsAppModal = async function() {
+  const modal = $('whatsappModal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  try {
+    const res = await fetch('/api/alerts/whatsapp').then(r => r.json());
+    if (res.ok && res.config) {
+      const c = res.config;
+      if ($('waEnabled')) $('waEnabled').checked = !!c.enabled;
+      if ($('waProvider')) $('waProvider').value = c.provider || 'callmebot';
+      if ($('waPhone')) $('waPhone').value = c.phone || '';
+      if ($('waApiKey')) $('waApiKey').value = c.api_key || '';
+      if ($('waPhoneNumberId')) $('waPhoneNumberId').value = c.phone_number_id || '';
+      const ev = c.events || {};
+      if ($('waEvScanner')) $('waEvScanner').checked = ev.scanner_signal !== false;
+      if ($('waEvOrders')) $('waEvOrders').checked = ev.order_placed !== false;
+      if ($('waEvGuardian')) $('waEvGuardian').checked = ev.guardian_alert !== false;
+      if ($('waEvChartink')) $('waEvChartink').checked = ev.chartink !== false;
+      toggleWaProviderFields();
+      if ($('waStatusMsg')) $('waStatusMsg').textContent = `Sent: ${res.sent_count || 0}${res.last_error ? ' · Last error: ' + res.last_error : ''}`;
+    }
+  } catch (e) {}
+};
+
+window.closeWhatsAppModal = function() {
+  if ($('whatsappModal')) $('whatsappModal').classList.add('hidden');
+};
+
+window.toggleWaProviderFields = function() {
+  const p = $('waProvider') ? $('waProvider').value : 'callmebot';
+  if ($('waPhoneIdWrap')) $('waPhoneIdWrap').classList.toggle('hidden', p !== 'meta_cloud');
+  if ($('waCallMeBotHint')) $('waCallMeBotHint').classList.toggle('hidden', p !== 'callmebot');
+};
+
+window.saveWhatsAppConfig = async function() {
+  const payload = {
+    enabled: !!($('waEnabled') && $('waEnabled').checked),
+    provider: $('waProvider') ? $('waProvider').value : 'callmebot',
+    phone: $('waPhone') ? $('waPhone').value.trim() : '',
+    api_key: $('waApiKey') ? $('waApiKey').value.trim() : '',
+    phone_number_id: $('waPhoneNumberId') ? $('waPhoneNumberId').value.trim() : '',
+    events: {
+      scanner_signal: !!($('waEvScanner') && $('waEvScanner').checked),
+      order_placed: !!($('waEvOrders') && $('waEvOrders').checked),
+      guardian_alert: !!($('waEvGuardian') && $('waEvGuardian').checked),
+      chartink: !!($('waEvChartink') && $('waEvChartink').checked),
+    },
+  };
+  const res = await fetch('/api/alerts/whatsapp', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  }).then(r => r.json());
+  if ($('waStatusMsg')) $('waStatusMsg').textContent = res.ok ? '✅ WhatsApp settings saved!' : `❌ ${res.error || 'Failed'}`;
+};
+
+window.testWhatsAppAlert = async function() {
+  if ($('waStatusMsg')) $('waStatusMsg').textContent = 'Sending test WhatsApp message...';
+  const payload = {
+    provider: $('waProvider') ? $('waProvider').value : 'callmebot',
+    phone: $('waPhone') ? $('waPhone').value.trim() : '',
+    api_key: $('waApiKey') ? $('waApiKey').value.trim() : '',
+    phone_number_id: $('waPhoneNumberId') ? $('waPhoneNumberId').value.trim() : '',
+  };
+  const res = await fetch('/api/alerts/whatsapp/test', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  }).then(r => r.json());
+  if ($('waStatusMsg')) $('waStatusMsg').textContent = res.ok ? '✅ Test message sent to WhatsApp!' : `❌ ${res.error || 'Failed'}`;
+};
+
+let _activeChartinkStratId = 'chartink_default';
+
+window.openChartinkModal = async function() {
+  const modal = $('chartinkModal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  await refreshChartinkModal();
+};
+
+window.closeChartinkModal = function() {
+  if ($('chartinkModal')) $('chartinkModal').classList.add('hidden');
+};
+
+async function refreshChartinkModal() {
+  try {
+    const res = await fetch('/api/chartink/strategies').then(r => r.json());
+    if (!res.ok || !res.strategies || !res.strategies.length) return;
+    const s = res.strategies[0];
+    _activeChartinkStratId = s.id;
+    const base = window.location.origin;
+    if ($('ciWebhookUrl')) $('ciWebhookUrl').value = `${base}/api/chartink/webhook/${s.id}?token=${s.token}`;
+    if ($('ciName')) $('ciName').value = s.name || '';
+    if ($('ciDirection')) $('ciDirection').value = s.direction || 'BULLISH';
+    if ($('ciExecMode')) $('ciExecMode').value = s.execution_mode || 'confirm';
+    if ($('ciAccount')) $('ciAccount').value = s.account_id || 'primary';
+    const tbody = $('ciLogsBody');
+    if (tbody) {
+      const logs = res.logs || [];
+      tbody.innerHTML = logs.length ? logs.map(l => `<tr>
+        <td>${l.time}</td><td><strong>${l.symbol}</strong></td>
+        <td><span class="badge ${l.direction === 'BULLISH' ? 'badge-bull' : 'badge-bear'}">${l.direction}</span></td>
+        <td>₹${l.price}</td><td>${l.option || '—'}</td><td>${l.mode}</td>
+      </tr>`).join('') : '<tr><td colspan="6" class="text-center muted">No Chartink triggers yet.</td></tr>';
+    }
+  } catch (e) {}
+}
+
+window.copyChartinkWebhook = function() {
+  const el = $('ciWebhookUrl');
+  if (!el) return;
+  el.select();
+  navigator.clipboard?.writeText(el.value);
+  if ($('ciStatusMsg')) $('ciStatusMsg').textContent = '📋 Webhook URL copied!';
+};
+
+window.saveChartinkStrategy = async function() {
+  const payload = {
+    id: _activeChartinkStratId,
+    name: $('ciName') ? $('ciName').value.trim() : 'Chartink Scanner',
+    direction: $('ciDirection') ? $('ciDirection').value : 'BULLISH',
+    execution_mode: $('ciExecMode') ? $('ciExecMode').value : 'confirm',
+    account_id: $('ciAccount') ? $('ciAccount').value : 'primary',
+  };
+  const res = await fetch('/api/chartink/strategies', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+  }).then(r => r.json());
+  if ($('ciStatusMsg')) $('ciStatusMsg').textContent = res.ok ? '✅ Chartink strategy saved!' : `❌ ${res.error || 'Failed'}`;
+};
+
+window.testChartinkWebhook = async function() {
+  if ($('ciStatusMsg')) $('ciStatusMsg').textContent = 'Simulating Chartink trigger...';
+  const res = await fetch(`/api/chartink/test/${encodeURIComponent(_activeChartinkStratId)}`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ stocks: 'RELIANCE' }),
+  }).then(r => r.json());
+  if ($('ciStatusMsg')) $('ciStatusMsg').textContent = res.ok ? `✅ Triggered ${res.count} alert(s) (Popup + WhatsApp)!` : `❌ ${res.error || 'Failed'}`;
+  await refreshChartinkModal();
+};
