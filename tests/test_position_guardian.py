@@ -391,3 +391,25 @@ def test_market_regime_flags_expiry_high_vol_and_range_bound():
     assert res["is_range_bound"] is True
     assert res["severity"] == "danger"
     assert len(res["warnings"]) == 3
+
+
+def test_daily_journal_pairing_and_review(tmp_path, monkeypatch):
+    import trade_journal
+    monkeypatch.setattr(trade_journal, "JOURNAL_DIR", str(tmp_path))
+    accounts_raw = [{
+        "account_id": "acc_2",
+        "user_name": "Sathish Inturi",
+        "orders": [
+            {"status": "COMPLETE", "tradingsymbol": "NIFTY26D0126050CE", "transaction_type": "BUY", "quantity": 650, "average_price": 100.0, "order_timestamp": "2026-12-01 09:30:57", "order_type": "LIMIT"},
+            {"status": "COMPLETE", "tradingsymbol": "NIFTY26D0126050CE", "transaction_type": "SELL", "quantity": 650, "average_price": 80.0, "order_timestamp": "2026-12-01 09:32:42", "order_type": "LIMIT"},
+        ],
+        "net_positions": [{"tradingsymbol": "NIFTY26D0126050CE", "pnl": -13000.0}],
+        "events": [{"type": "MTM_SL_HIT", "message": "MTM SL Hit"}],
+    }]
+    entry = trade_journal.build_daily_journal_entry("2026-12-01", accounts_raw, user_notes="Wait until 09:35")
+    assert entry["combined_pnl"] == -13000.0
+    assert entry["total_trades"] == 1
+    assert any("before 09:35" in x for x in entry["what_to_do"])
+    jpath, mpath = trade_journal.save_daily_journal(entry)
+    assert trade_journal.load_daily_journal("2026-12-01")["user_notes"] == "Wait until 09:35"
+    assert len(trade_journal.list_journal_dates()) == 1

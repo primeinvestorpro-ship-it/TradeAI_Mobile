@@ -45,6 +45,7 @@ import scanner_backtest
 import ai_orchestrator
 import position_guardian
 import account_manager
+import trade_journal
 from kite_client import KiteClient, extract_request_token, load_cached_access_token, set_callback_result
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -1927,6 +1928,118 @@ def _try_restore_session():
 
 
 # ---------------------------------------------------------------------------
+# Daily P&L & Trade Journal + EOD GitHub Auto-Sync
+# ---------------------------------------------------------------------------
+
+_EOD_SYNCED_DATES = set()
+
+
+def _capture_today_journal_snapshot(notes=None, push_github=False):
+    today_str = datetime.date.today().strftime("%Y-%m-%d")
+    accounts_cfg = account_manager.load_accounts(load_settings)
+    accounts_raw = []
+    for acc in accounts_cfg:
+        aid = acc.get("id", "primary")
+        client, g = _get_guardian_for_account(aid)
+        if not client:
+            continue
+        orders = []
+        net_positions = []
+        try:
+            orders = client.kite.orders() or []
+        except Exception:
+            pass
+        try:
+            pos = client.kite.positions() or {}
+            net_positions = pos.get("net", []) or []
+        except Exception:
+            pass
+        st = g.get_state() if g else {}
+        accounts_raw.append({
+            "account_id": aid,
+            "label": acc.get("label", aid),
+            "user_name": getattr(client, "_user_name", acc.get("label", aid)),
+            "orders": orders,
+            "net_positions": net_positions,
+            "events": st.get("events", []),
+        })
+
+    if notes is None:
+        existing = trade_journal.load_daily_journal(today_str)
+        notes = existing.get("user_notes", "") if existing else ""
+
+    entry = trade_journal.build_daily_journal_entry(today_str, accounts_raw, user_notes=notes)
+    trade_journal.save_daily_journal(entry)
+    sync_res = None
+    if push_github:
+        sync_res = trade_journal.sync_journal_to_github(today_str, repo_dir=BASE_DIR)
+    return entry, sync_res
+
+
+@app.route("/api/journal/list", methods=["GET"])
+def journal_list_route():
+    return jsonify({"ok": True, "dates": trade_journal.list_journal_dates()})
+
+
+@app.route("/api/journal/<date_str>", methods=["GET"])
+def journal_get_route(date_str):
+    today_str = datetime.date.today().strftime("%Y-%m-%d")
+    if date_str == "today" or date_str == today_str:
+        try:
+            entry, _ = _capture_today_journal_snapshot(push_github=False)
+            return jsonify({"ok": True, "entry": entry})
+        except Exception as exc:  # noqa: BLE001
+            saved = trade_journal.load_daily_journal(today_str)
+            if saved:
+                return jsonify({"ok": True, "entry": saved})
+            return jsonify({"ok": False, "error": str(exc)}), 500
+    saved = trade_journal.load_daily_journal(date_str)
+    if not saved:
+        return jsonify({"ok": False, "error": f"No journal found for {date_str}"}), 404
+    return jsonify({"ok": True, "entry": saved})
+
+
+@app.route("/api/journal/save", methods=["POST"])
+def journal_save_route():
+    incoming = request.get_json(force=True, silent=True) or {}
+    date_str = (incoming.get("date") or datetime.date.today().strftime("%Y-%m-%d")).strip()
+    notes = incoming.get("user_notes")
+    push_gh = bool(incoming.get("push_github", False))
+    today_str = datetime.date.today().strftime("%Y-%m-%d")
+
+    if date_str == today_str or date_str == "today":
+        entry, sync_res = _capture_today_journal_snapshot(notes=notes, push_github=push_gh)
+        return jsonify({"ok": True, "entry": entry, "github": sync_res})
+
+    existing = trade_journal.load_daily_journal(date_str)
+    if not existing:
+        return jsonify({"ok": False, "error": f"No journal found for {date_str}"}), 404
+    if notes is not None:
+        existing["user_notes"] = notes
+        existing["updated_at"] = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    trade_journal.save_daily_journal(existing)
+    sync_res = trade_journal.sync_journal_to_github(date_str, repo_dir=BASE_DIR) if push_gh else None
+    return jsonify({"ok": True, "entry": existing, "github": sync_res})
+
+
+def _start_eod_journal_scheduler():
+    def _worker():
+        while True:
+            try:
+                now = datetime.datetime.now()
+                today_str = now.strftime("%Y-%m-%d")
+                if now.weekday() < 5 and (now.hour > 15 or (now.hour == 15 and now.minute >= 35)) and today_str not in _EOD_SYNCED_DATES:
+                    entry, sync_res = _capture_today_journal_snapshot(push_github=True)
+                    _EOD_SYNCED_DATES.add(today_str)
+                    print(f"[journal] EOD auto-saved {today_str} (trades={entry.get('total_trades')}, pnl={entry.get('combined_pnl')}): {sync_res}")
+            except Exception as exc:  # noqa: BLE001
+                print(f"[journal] EOD scheduler note: {exc!r}")
+            time.sleep(60)
+    t = threading.Thread(target=_worker, name="EODJournalSync", daemon=True)
+    t.start()
+
+
+# ---------------------------------------------------------------------------
 # Main
 # ---------------------------------------------------------------------------
 
@@ -1934,6 +2047,7 @@ if __name__ == "__main__":
     os.makedirs(REPORTS_DIR, exist_ok=True)
     _try_restore_session()
     _start_port_5000_bridge()
+    _start_eod_journal_scheduler()
     host = os.environ.get("HOST", "0.0.0.0")
     local_url = f"http://127.0.0.1:{PORT}"
     threading.Timer(1.2, lambda: webbrowser.open(local_url)).start()

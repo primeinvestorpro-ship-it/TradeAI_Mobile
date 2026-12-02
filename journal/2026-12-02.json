@@ -1,0 +1,86 @@
+{
+  "date": "2026-12-02",
+  "updated_at": "2026-12-02 10:08:52",
+  "combined_pnl": -795.0,
+  "total_trades": 4,
+  "overall_win_rate": 50.0,
+  "accounts": [
+    {
+      "account_id": "primary",
+      "user_name": "Ramesh Dharavat",
+      "day_pnl": 7117.5,
+      "trade_count": 1,
+      "wins": 1,
+      "losses": 0,
+      "win_rate": 100.0,
+      "trades": [
+        {
+          "tradingsymbol": "NIFTY26D0825500PE",
+          "side": "LONG",
+          "qty": 650,
+          "entry_time": "2026-12-02 09:35:25",
+          "exit_time": "2026-12-02 09:56:34",
+          "entry_price": 130.2,
+          "exit_price": 141.15,
+          "pnl": 7117.5,
+          "order_type": "LIMIT"
+        }
+      ],
+      "events": []
+    },
+    {
+      "account_id": "acc_2",
+      "user_name": "Sathish Inturi",
+      "day_pnl": -7912.5,
+      "trade_count": 3,
+      "wins": 1,
+      "losses": 2,
+      "win_rate": 33.3,
+      "trades": [
+        {
+          "tradingsymbol": "NIFTY26D0825650CE",
+          "side": "LONG",
+          "qty": 390,
+          "entry_time": "2026-12-02 09:52:32",
+          "exit_time": "2026-12-02 09:54:32",
+          "entry_price": 228.6,
+          "exit_price": 213.31,
+          "pnl": -5963.75,
+          "order_type": "LIMIT"
+        },
+        {
+          "tradingsymbol": "NIFTY26D0825650PE",
+          "side": "LONG",
+          "qty": 390,
+          "entry_time": "2026-12-02 09:54:05",
+          "exit_time": "2026-12-02 09:54:32",
+          "entry_price": 203.31,
+          "exit_price": 205.35,
+          "pnl": 796.25,
+          "order_type": "LIMIT"
+        },
+        {
+          "tradingsymbol": "ZYDUSLIFE26DEC1200CE",
+          "side": "LONG",
+          "qty": 900,
+          "entry_time": "2026-12-02 09:39:10",
+          "exit_time": "2026-12-02 09:54:32",
+          "entry_price": 40.62,
+          "exit_price": 37.58,
+          "pnl": -2745.0,
+          "order_type": "LIMIT"
+        }
+      ],
+      "events": []
+    }
+  ],
+  "what_was_done": [
+    "Executed 4 closed trade(s): 2 win(s), 2 loss(es).",
+    "Best trade: NIFTY26D0825500PE (Ramesh Dharavat) +₹7,117.50 | Worst: NIFTY26D0825650CE (Sathish Inturi) ₹-5,963.75.",
+    "Took 1 losing trade(s) in low-premium (<₹50) OTM options."
+  ],
+  "what_to_do": [
+    "Stick to ATM / near-ATM strikes (₹75–₹150) instead of sub-₹50 OTM options."
+  ],
+  "user_notes": ""
+}

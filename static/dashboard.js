@@ -4049,3 +4049,117 @@ window.renderMarketRegimeBanner = function(regime, ticker) {
   const metEl = $('regimeMetrics');
   if (metEl) metEl.textContent = `Day Range: ${regime.day_range_pct || 0}% · Trend Efficiency: ${Math.round((regime.efficiency_ratio || 0) * 100)}%`;
 };
+
+// ── Daily P&L & Trade Journal Modal ──────────────────────────────────────────
+window.openJournalModal = async function() {
+  const modal = $('journalModal');
+  if (!modal) return;
+  modal.classList.remove('hidden');
+  try {
+    const lr = await fetch('/api/journal/list').then(r => r.json());
+    const sel = $('journalDateSelect');
+    if (sel && lr.ok && Array.isArray(lr.dates)) {
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const opts = [`<option value="today">Today (${todayStr} · Live)</option>`];
+      lr.dates.forEach(d => {
+        if (d.date !== todayStr) {
+          opts.push(`<option value="${d.date}">${d.date} (₹${Number(d.combined_pnl || 0).toFixed(0)} · ${d.total_trades} trades)</option>`);
+        }
+      });
+      sel.innerHTML = opts.join('');
+    }
+  } catch (e) {}
+  await loadJournalDate('today');
+};
+
+window.closeJournalModal = function() {
+  const modal = $('journalModal');
+  if (modal) modal.classList.add('hidden');
+};
+
+window.loadJournalDate = async function(dateStr) {
+  const statusEl = $('journalSaveStatus');
+  if (statusEl) statusEl.textContent = 'Loading...';
+  try {
+    const res = await fetch(`/api/journal/${encodeURIComponent(dateStr || 'today')}`).then(r => r.json());
+    if (!res.ok || !res.entry) {
+      if (statusEl) statusEl.textContent = res.error || 'Failed to load journal';
+      return;
+    }
+    const entry = res.entry;
+    const cardsEl = $('journalSummaryCards');
+    if (cardsEl) {
+      const cCol = entry.combined_pnl >= 0 ? '#10b981' : '#f43f5e';
+      const cards = [`<div style="padding:10px 12px;border-radius:10px;background:var(--th-surface);border:1px solid var(--th-border);">
+        <div style="font-size:10px;font-weight:700;color:var(--th-muted);">COMBINED DAY P&amp;L</div>
+        <div style="font-size:18px;font-weight:800;color:${cCol};">${entry.combined_pnl >= 0 ? '+' : ''}₹${Number(entry.combined_pnl).toLocaleString('en-IN',{minimumFractionDigits:2})}</div>
+        <div style="font-size:11px;color:var(--th-muted);">${entry.total_trades} trades · ${entry.overall_win_rate}% Win Rate</div>
+      </div>`];
+      (entry.accounts || []).forEach(a => {
+        const aCol = a.day_pnl >= 0 ? '#10b981' : '#f43f5e';
+        cards.push(`<div style="padding:10px 12px;border-radius:10px;background:var(--th-surface);border:1px solid var(--th-border);">
+          <div style="font-size:10px;font-weight:700;color:var(--th-muted);">${a.user_name}</div>
+          <div style="font-size:16px;font-weight:800;color:${aCol};">${a.day_pnl >= 0 ? '+' : ''}₹${Number(a.day_pnl).toLocaleString('en-IN',{minimumFractionDigits:2})}</div>
+          <div style="font-size:11px;color:var(--th-muted);">${a.wins}W / ${a.losses}L (${a.win_rate}%)</div>
+        </div>`);
+      });
+      cardsEl.innerHTML = cards.join('');
+    }
+
+    const tbody = $('journalTradesBody');
+    if (tbody) {
+      const rows = [];
+      (entry.accounts || []).forEach(a => {
+        (a.trades || []).forEach(t => {
+          const pCol = t.pnl >= 0 ? '#10b981' : '#f43f5e';
+          rows.push(`<tr>
+            <td>${a.user_name}</td>
+            <td><strong>${t.tradingsymbol}</strong></td>
+            <td><span class="badge ${t.side === 'LONG' ? 'badge-bull' : 'badge-bear'}">${t.side}</span></td>
+            <td>${t.qty}</td>
+            <td>₹${Number(t.entry_price).toFixed(2)}</td>
+            <td>₹${Number(t.exit_price).toFixed(2)}</td>
+            <td style="font-weight:800;color:${pCol};">${t.pnl >= 0 ? '+' : ''}₹${Number(t.pnl).toFixed(2)}</td>
+            <td style="font-size:11px;">${t.entry_time} → ${t.exit_time}</td>
+          </tr>`);
+        });
+      });
+      tbody.innerHTML = rows.length ? rows.join('') : '<tr><td colspan="8" class="text-center muted">No closed trades recorded for this date.</td></tr>';
+    }
+
+    if ($('journalWhatDone')) {
+      $('journalWhatDone').innerHTML = (entry.what_was_done || []).map(x => `<li>${x}</li>`).join('');
+    }
+    if ($('journalWhatNext')) {
+      $('journalWhatNext').innerHTML = (entry.what_to_do || []).map(x => `<li>${x}</li>`).join('');
+    }
+    if ($('journalUserNotes')) {
+      $('journalUserNotes').value = entry.user_notes || '';
+    }
+    if (statusEl) statusEl.textContent = `Loaded ${entry.date} (updated ${entry.updated_at})`;
+  } catch (e) {
+    if (statusEl) statusEl.textContent = `Error: ${e.message}`;
+  }
+};
+
+window.saveJournalEntry = async function(pushGithub) {
+  const dateStr = ($('journalDateSelect') && $('journalDateSelect').value) || 'today';
+  const notes = $('journalUserNotes') ? $('journalUserNotes').value : '';
+  const statusEl = $('journalSaveStatus');
+  if (statusEl) statusEl.textContent = pushGithub ? 'Saving & pushing to GitHub...' : 'Saving locally...';
+  try {
+    const res = await fetch('/api/journal/save', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ date: dateStr, user_notes: notes, push_github: !!pushGithub }),
+    }).then(r => r.json());
+    if (res.ok) {
+      const ghMsg = res.github ? (res.github.ok ? ` · ${res.github.message}` : ` · GitHub error: ${res.github.error}`) : '';
+      if (statusEl) statusEl.textContent = `✅ Saved ${res.entry.date}${ghMsg}`;
+    } else {
+      if (statusEl) statusEl.textContent = `❌ ${res.error || 'Save failed'}`;
+    }
+  } catch (e) {
+    if (statusEl) statusEl.textContent = `❌ ${e.message}`;
+  }
+};

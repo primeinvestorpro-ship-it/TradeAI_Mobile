@@ -535,6 +535,7 @@
         <span style="margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap;">
           <button id="btnToggleStrategyF" type="button" class="view-btn" onclick="toggleStrategyPanel('sustainedBreakoutCard','btnToggleStrategyF','⚡ Strategy F')">⚡ Strategy F: Show</button>
           <button id="btnToggleStrategyG" type="button" class="view-btn" onclick="toggleStrategyPanel('gtiTraderCard','btnToggleStrategyG','👑 Strategy G: GTI')">👑 Strategy G: GTI: Show</button>
+          <button id="btnOpenJournal" type="button" class="view-btn" onclick="openJournalModal()" style="border-color:rgba(139,92,246,0.45);">📓 Journal &amp; P&amp;L</button>
         </span>
       </div>
 
@@ -1638,6 +1639,69 @@
     </div>
   </div>
 
-  <script src="/static/dashboard.js?v=5.4"></script>
+  <!-- Daily P&L & Trade Journal Modal -->
+  <div id="journalModal" class="modal-overlay hidden" style="position:fixed;inset:0;background:rgba(5,3,12,0.8);z-index:1320;display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="modal-card" style="width:min(980px,96vw);max-height:90vh;display:flex;flex-direction:column;border-radius:14px;padding:18px;border:1px solid var(--th-border);overflow-y:auto;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--th-border);">
+        <div>
+          <h3 style="margin:0;font-size:16px;font-weight:800;">📓 Daily P&amp;L, Trade Log &amp; Review Journal</h3>
+          <div id="journalSubtitle" class="muted" style="font-size:11px;margin-top:2px;">Auto-saved locally &amp; synced to GitHub (`journal/`) at EOD (15:35 IST)</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <select id="journalDateSelect" onchange="loadJournalDate(this.value)" style="padding:4px 8px;border-radius:6px;font-size:12px;font-weight:700;">
+            <option value="today">Today (Live)</option>
+          </select>
+          <button type="button" class="btn btn-sm btn-secondary" onclick="closeJournalModal()">✕ Close</button>
+        </div>
+      </div>
+
+      <div id="journalSummaryCards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0;"></div>
+
+      <div class="table-container" style="max-height:240px;overflow-y:auto;margin-bottom:12px;">
+        <table>
+          <thead>
+            <tr>
+              <th>Account</th>
+              <th>Symbol</th>
+              <th>Side</th>
+              <th>Qty</th>
+              <th>Entry</th>
+              <th>Exit</th>
+              <th>P&amp;L</th>
+              <th>Entry → Exit Time</th>
+            </tr>
+          </thead>
+          <tbody id="journalTradesBody">
+            <tr><td colspan="8" class="text-center muted">Loading trades...</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:12px;">
+        <div style="padding:10px 12px;border-radius:10px;background:var(--th-surface);border:1px solid var(--th-border);">
+          <div style="font-size:11px;font-weight:800;color:#10b981;margin-bottom:6px;">✅ WHAT WAS DONE</div>
+          <ul id="journalWhatDone" style="margin:0;padding-left:16px;font-size:12px;line-height:1.5;"></ul>
+        </div>
+        <div style="padding:10px 12px;border-radius:10px;background:var(--th-surface);border:1px solid var(--th-border);">
+          <div style="font-size:11px;font-weight:800;color:#facc15;margin-bottom:6px;">🎯 WHAT TO DO NEXT</div>
+          <ul id="journalWhatNext" style="margin:0;padding-left:16px;font-size:12px;line-height:1.5;"></ul>
+        </div>
+      </div>
+
+      <div style="display:flex;flex-direction:column;gap:6px;">
+        <label style="font-size:11px;font-weight:800;color:var(--th-muted);">📝 PERSONAL ENTRY / LESSON NOTES</label>
+        <textarea id="journalUserNotes" rows="3" placeholder="Write what worked, mistakes avoided, or rules for tomorrow..." style="width:100%;padding:8px;border-radius:8px;font-size:12px;"></textarea>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:4px;">
+          <span id="journalSaveStatus" class="muted" style="font-size:11px;"></span>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn btn-sm btn-secondary" onclick="saveJournalEntry(false)" style="font-weight:700;">💾 Save Locally</button>
+            <button type="button" class="btn btn-sm btn-primary" onclick="saveJournalEntry(true)" style="font-weight:700;">🚀 Save &amp; Push to GitHub</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/dashboard.js?v=5.5"></script>
 </body>
 </html>
