@@ -1453,67 +1453,90 @@ def option_manual_order():
         except Exception:
             tradingsymbol = f"{ticker}{int(strike)}{option_type}"
 
-    client, g = _get_guardian_for_account(acc_id)
-    if not client:
-        return jsonify({"ok": False, "error": f"Account [{acc_id}] is not logged in. Please login first."}), 400
-
-    # Sync client's dry_run flag with current account settings so Live/Dry Run is always accurate
-    try:
-        latest_acc_settings = account_manager.make_account_settings_loader(acc_id, load_settings)()
-        if "dry_run" in latest_acc_settings:
-            client.settings["dry_run"] = bool(latest_acc_settings["dry_run"])
-    except Exception:
-        pass
-
     log = _make_log()
-    acc_cfg = {}
-    with STATE_LOCK:
-        acc_cfg = STATE["accounts"].get(acc_id, {})
-    label = acc_cfg.get("label", acc_id)
-
     deriv_exch, _ = futures_engine.resolve_exchanges(ticker or tradingsymbol)
     if tradingsymbol.startswith("SENSEX") or tradingsymbol.startswith("BANKEX"):
         deriv_exch = "BFO"
 
-    try:
-        res = client.place_market_order(
-            tradingsymbol=tradingsymbol,
-            exchange=deriv_exch,
-            transaction_type=transaction_type,
-            quantity=quantity,
-            product="MIS",
-        )
-        is_dry = bool(res.get("dry_run", False))
-        order_id = res.get("order_id", "DRY_RUN_ORDER")
-
-        # Register with guardian for MTM/SL tracking
-        if g:
-            try:
-                g.register_order(
-                    tradingsymbol=tradingsymbol,
-                    exchange=deriv_exch,
-                    transaction_type=transaction_type,
-                    quantity=quantity,
-                    product="MIS",
-                    dry_run=is_dry,
-                )
-            except Exception as ge:
-                log(f"[manual_order] Guardian register note ({acc_id}): {ge!r}")
-
-        log(f"[manual_order] [{label}] {'[DRY RUN] ' if is_dry else '[LIVE] '}"
-            f"{transaction_type} {quantity} × {tradingsymbol} → Order ID: {order_id}")
+    def _exec_one_manual(aid, client, g, label):
         try:
-            socketio.emit("scanner_order_placed", {
-                **res, "account_id": acc_id, "label": label,
-                "source": "manual_option_chain",
-            })
+            latest_acc_settings = account_manager.make_account_settings_loader(aid, load_settings)()
+            if "dry_run" in latest_acc_settings:
+                client.settings["dry_run"] = bool(latest_acc_settings["dry_run"])
         except Exception:
             pass
+        try:
+            res = client.place_market_order(
+                tradingsymbol=tradingsymbol,
+                exchange=deriv_exch,
+                transaction_type=transaction_type,
+                quantity=quantity,
+                product="MIS",
+            )
+            is_dry = bool(res.get("dry_run", False))
+            order_id = res.get("order_id", "DRY_RUN_ORDER")
+            if g:
+                try:
+                    g.register_order(
+                        tradingsymbol=tradingsymbol,
+                        exchange=deriv_exch,
+                        transaction_type=transaction_type,
+                        quantity=quantity,
+                        product="MIS",
+                        dry_run=is_dry,
+                    )
+                except Exception as ge:
+                    log(f"[manual_order] Guardian register note ({aid}): {ge!r}")
+            log(f"[manual_order] [{label}] {'[DRY RUN] ' if is_dry else '[LIVE] '}"
+                f"{transaction_type} {quantity} × {tradingsymbol} → Order ID: {order_id}")
+            try:
+                socketio.emit("scanner_order_placed", {
+                    **res, "account_id": aid, "label": label,
+                    "source": "manual_option_chain",
+                })
+            except Exception:
+                pass
+            return {"ok": True, "order_id": order_id, "result": res, "account_id": aid, "label": label}
+        except Exception as exc:  # noqa: BLE001
+            log(f"[manual_order] [{label}] Order failed for {tradingsymbol}: {exc!r}")
+            return {"ok": False, "error": str(exc), "account_id": aid, "label": label}
 
-        return jsonify({"ok": True, "order_id": order_id, "result": res, "account_id": acc_id, "label": label})
-    except Exception as exc:  # noqa: BLE001
-        log(f"[manual_order] [{label}] Order failed for {tradingsymbol}: {exc!r}")
-        return jsonify({"ok": False, "error": str(exc)}), 500
+    if acc_id == "all":
+        accounts_cfg = account_manager.load_accounts(load_settings)
+        targets = []
+        for acc in accounts_cfg:
+            aid = acc.get("id", "primary")
+            c, g_acc = _get_guardian_for_account(aid)
+            if c is not None:
+                lbl = getattr(c, "_user_name", None) or acc.get("label", aid)
+                targets.append((aid, c, g_acc, lbl))
+        if not targets:
+            return jsonify({"ok": False, "error": "No logged-in Kite accounts found. Please login first."}), 400
+        with ThreadPoolExecutor(max_workers=min(8, len(targets))) as pool:
+            per_results = list(pool.map(lambda t: _exec_one_manual(*t), targets))
+        succeeded = [r for r in per_results if r.get("ok")]
+        if not succeeded:
+            return jsonify({"ok": False, "error": per_results[0].get("error", "Order failed"), "results": per_results}), 500
+        combined_ids = ", ".join(f"{r['label']}: {r['order_id']}" for r in succeeded)
+        return jsonify({
+            "ok": True,
+            "multi_account": True,
+            "order_id": combined_ids,
+            "result": succeeded[0]["result"],
+            "results": per_results,
+        })
+
+    client, g = _get_guardian_for_account(acc_id)
+    if not client:
+        return jsonify({"ok": False, "error": f"Account [{acc_id}] is not logged in. Please login first."}), 400
+
+    with STATE_LOCK:
+        acc_cfg = STATE["accounts"].get(acc_id, {})
+    label = getattr(client, "_user_name", None) or acc_cfg.get("label", acc_id)
+    single_res = _exec_one_manual(acc_id, client, g, label)
+    if not single_res.get("ok"):
+        return jsonify({"ok": False, "error": single_res.get("error", "Order failed")}), 500
+    return jsonify(single_res)
 
 
 @app.route("/api/scanner/order", methods=["POST"])

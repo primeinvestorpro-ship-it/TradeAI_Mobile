@@ -559,10 +559,15 @@ function _syncManualOptAccountSelector(accounts) {
   const sel = $('manualOptAccount');
   if (!sel || !accounts || !accounts.length) return;
   const prev = window._selectedManualOptAccount || sel.value;
-  sel.innerHTML = accounts.map(a =>
-    `<option value="${a.id}">${a.label || a.id}</option>`
-  ).join('');
-  if (prev && accounts.some(a => a.id === prev)) {
+  const opts = [];
+  if (accounts.length > 1) {
+    opts.push(`<option value="all">⚡ Both Accounts (${accounts.map(a => a.label || a.id).join(' + ')})</option>`);
+  }
+  accounts.forEach(a => {
+    opts.push(`<option value="${a.id}">${a.label || a.id}</option>`);
+  });
+  sel.innerHTML = opts.join('');
+  if (prev && (prev === 'all' || accounts.some(a => a.id === prev))) {
     sel.value = prev;
     window._selectedManualOptAccount = prev;
   } else {
@@ -695,7 +700,12 @@ async function confirmManualOptOrder() {
     if (res.ok) {
       const orderInfo = res.result || {};
       const dryTag = orderInfo.dry_run ? ' [DRY RUN]' : '';
-      alert(`✅ Order Placed${dryTag}\n${p.txnType} ${p.qty} × ${p.tradingsymbol || p.ticker + ' ' + p.strike + p.optType}\nOrder ID: ${res.order_id || orderInfo.order_id || 'N/A'}`);
+      if (Array.isArray(res.results) && res.results.length > 1) {
+        const lines = res.results.map(r => r.ok ? `✅ ${r.label}: ${r.order_id}` : `❌ ${r.label}: ${r.error}`).join('\n');
+        alert(`✅ Multi-Account Order Placed${dryTag}\n${p.txnType} ${p.qty} × ${p.tradingsymbol || p.ticker + ' ' + p.strike + p.optType}\n\n${lines}`);
+      } else {
+        alert(`✅ Order Placed${dryTag}\n${p.txnType} ${p.qty} × ${p.tradingsymbol || p.ticker + ' ' + p.strike + p.optType}\nOrder ID: ${res.order_id || orderInfo.order_id || 'N/A'}`);
+      }
     } else {
       alert(`❌ Order Failed\n${res.error || 'Unknown error'}`);
     }
