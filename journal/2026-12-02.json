@@ -1,16 +1,16 @@
 {
   "date": "2026-12-02",
-  "updated_at": "2026-12-02 10:08:52",
-  "combined_pnl": -795.0,
-  "total_trades": 4,
-  "overall_win_rate": 50.0,
+  "updated_at": "2026-12-02 15:03:38",
+  "combined_pnl": 2091.0,
+  "total_trades": 11,
+  "overall_win_rate": 54.5,
   "accounts": [
     {
       "account_id": "primary",
       "user_name": "Ramesh Dharavat",
-      "day_pnl": 7117.5,
-      "trade_count": 1,
-      "wins": 1,
+      "day_pnl": 8749.0,
+      "trade_count": 3,
+      "wins": 3,
       "losses": 0,
       "win_rate": 100.0,
       "trades": [
@@ -24,18 +24,76 @@
           "exit_price": 141.15,
           "pnl": 7117.5,
           "order_type": "LIMIT"
+        },
+        {
+          "tradingsymbol": "NIFTY26D0825750CE",
+          "side": "LONG",
+          "qty": 65,
+          "entry_time": "2026-12-02 12:39:27",
+          "exit_time": "2026-12-02 13:20:34",
+          "entry_price": 164.2,
+          "exit_price": 167.7,
+          "pnl": 227.5,
+          "order_type": "LIMIT"
+        },
+        {
+          "tradingsymbol": "NIFTY26D0825750CE",
+          "side": "LONG",
+          "qty": 390,
+          "entry_time": "2026-12-02 12:45:03",
+          "exit_time": "2026-12-02 13:20:34",
+          "entry_price": 164.1,
+          "exit_price": 167.7,
+          "pnl": 1404.0,
+          "order_type": "LIMIT"
         }
       ],
-      "events": []
+      "events": [
+        {
+          "time": "13:25:21",
+          "type": "CONFIG_UPDATED",
+          "message": "Risk protection rules updated."
+        },
+        {
+          "time": "13:20:35",
+          "type": "POSITION_EXITED",
+          "message": "NIFTY26D0825750CE exited (SELL 455) — USER_MANUAL_EXIT"
+        },
+        {
+          "time": "13:16:45",
+          "type": "CONFIG_UPDATED",
+          "message": "Risk protection rules updated."
+        },
+        {
+          "time": "13:16:33",
+          "type": "CONFIG_UPDATED",
+          "message": "Risk protection rules updated."
+        },
+        {
+          "time": "13:15:57",
+          "type": "CONFIG_UPDATED",
+          "message": "Risk protection rules updated."
+        },
+        {
+          "time": "12:45:04",
+          "type": "ORDER_ARMED",
+          "message": "Armed SL & Trailing SL protection for BUY 390 x NIFTY26D0825750CE"
+        },
+        {
+          "time": "12:39:28",
+          "type": "ORDER_ARMED",
+          "message": "Armed SL & Trailing SL protection for BUY 65 x NIFTY26D0825750CE"
+        }
+      ]
     },
     {
       "account_id": "acc_2",
       "user_name": "Sathish Inturi",
-      "day_pnl": -7912.5,
-      "trade_count": 3,
-      "wins": 1,
-      "losses": 2,
-      "win_rate": 33.3,
+      "day_pnl": -6658.0,
+      "trade_count": 8,
+      "wins": 3,
+      "losses": 5,
+      "win_rate": 37.5,
       "trades": [
         {
           "tradingsymbol": "NIFTY26D0825650CE",
@@ -69,14 +127,95 @@
           "exit_price": 37.58,
           "pnl": -2745.0,
           "order_type": "LIMIT"
+        },
+        {
+          "tradingsymbol": "NIFTY26D0825500PE",
+          "side": "LONG",
+          "qty": 650,
+          "entry_time": "2026-12-02 11:38:34",
+          "exit_time": "2026-12-02 11:42:44",
+          "entry_price": 149.0,
+          "exit_price": 137.45,
+          "pnl": -7507.5,
+          "order_type": "LIMIT"
+        },
+        {
+          "tradingsymbol": "NIFTY26D0825500PE",
+          "side": "LONG",
+          "qty": 650,
+          "entry_time": "2026-12-02 11:46:16",
+          "exit_time": "2026-12-02 11:54:53",
+          "entry_price": 145.75,
+          "exit_price": 159.5,
+          "pnl": 8940.75,
+          "order_type": "LIMIT"
+        },
+        {
+          "tradingsymbol": "NIFTY26D0825750CE",
+          "side": "LONG",
+          "qty": 65,
+          "entry_time": "2026-12-02 12:39:27",
+          "exit_time": "2026-12-02 13:37:11",
+          "entry_price": 164.25,
+          "exit_price": 153.87,
+          "pnl": -674.61,
+          "order_type": "LIMIT"
+        },
+        {
+          "tradingsymbol": "NIFTY26D0825750CE",
+          "side": "LONG",
+          "qty": 390,
+          "entry_time": "2026-12-02 12:45:03",
+          "exit_time": "2026-12-02 13:37:11",
+          "entry_price": 164.1,
+          "exit_price": 153.87,
+          "pnl": -3989.14,
+          "order_type": "LIMIT"
+        },
+        {
+          "tradingsymbol": "NIFTY26D0825500PE",
+          "side": "LONG",
+          "qty": 650,
+          "entry_time": "2026-12-02 13:39:04",
+          "exit_time": "2026-12-02 14:05:55",
+          "entry_price": 134.15,
+          "exit_price": 141.05,
+          "pnl": 4485.0,
+          "order_type": "LIMIT"
         }
       ],
-      "events": []
+      "events": [
+        {
+          "time": "14:05:56",
+          "type": "POSITION_EXITED",
+          "message": "NIFTY26D0825500PE exited (SELL 650) — USER_MANUAL_EXIT"
+        },
+        {
+          "time": "13:39:04",
+          "type": "ORDER_ARMED",
+          "message": "Armed SL & Trailing SL protection for BUY 650 x NIFTY26D0825500PE"
+        },
+        {
+          "time": "13:37:12",
+          "type": "POSITION_EXITED",
+          "message": "NIFTY26D0825750CE exited (SELL 455) — USER_MANUAL_EXIT"
+        },
+        {
+          "time": "12:45:04",
+          "type": "ORDER_ARMED",
+          "message": "Armed SL & Trailing SL protection for BUY 390 x NIFTY26D0825750CE"
+        },
+        {
+          "time": "12:39:28",
+          "type": "ORDER_ARMED",
+          "message": "Armed SL & Trailing SL protection for BUY 65 x NIFTY26D0825750CE"
+        }
+      ]
     }
   ],
   "what_was_done": [
-    "Executed 4 closed trade(s): 2 win(s), 2 loss(es).",
-    "Best trade: NIFTY26D0825500PE (Ramesh Dharavat) +₹7,117.50 | Worst: NIFTY26D0825650CE (Sathish Inturi) ₹-5,963.75.",
+    "Executed 11 closed trade(s): 6 win(s), 5 loss(es).",
+    "Best trade: NIFTY26D0825500PE (Sathish Inturi) +₹8,940.75 | Worst: NIFTY26D0825500PE (Sathish Inturi) ₹-7,507.50.",
     "Took 1 losing trade(s) in low-premium (<₹50) OTM options."
   ],
   "what_to_do": [
