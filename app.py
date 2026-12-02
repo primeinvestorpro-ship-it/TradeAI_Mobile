@@ -1097,11 +1097,20 @@ def scanner_start():
         except Exception:
             pass
 
+    def _json_safe(obj):
+        if isinstance(obj, (datetime.datetime, datetime.date)):
+            return obj.isoformat()
+        if isinstance(obj, dict):
+            return {k: _json_safe(v) for k, v in obj.items()}
+        if isinstance(obj, (list, tuple)):
+            return [_json_safe(v) for v in obj]
+        return obj
+
     def _on_signal(sig):
-        socketio.emit("scanner_signal", sig)
+        socketio.emit("scanner_signal", _json_safe(sig))
 
     def _on_signal_reversed(data):
-        socketio.emit("scanner_signal_reversed", data)
+        socketio.emit("scanner_signal_reversed", _json_safe(data))
 
     eng = scanner_mod.ScannerEngine(
         kite_client=kite_client,

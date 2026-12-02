@@ -581,13 +581,13 @@ function refreshOptionChainLive() {
     .catch(() => {});
 }
 
-// Auto-refresh live option chain strikes every 5s when card is visible
+// Auto-refresh live option chain strikes every 15s when card is visible
 setInterval(() => {
   const card = $('optionChainCard');
   if (card && !card.classList.contains('hidden') && window._currentTicker) {
     refreshOptionChainLive();
   }
-}, 5000);
+}, 15000);
 
 window.changeOptionChainExpiry = function(expiryStr) {
   const sym = (window._currentTicker || ($('tickerInput') ? $('tickerInput').value : '') || '').trim();

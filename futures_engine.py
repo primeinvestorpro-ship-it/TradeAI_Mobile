@@ -666,8 +666,11 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
 
     oi_walls = option_signal.compute_oi_walls(strike_oi_data, atm_strike)
 
-    # Optional OI change ratios for walls and ATM
+    # Optional OI change ratios for walls and ATM (yesterday's OI cached per token/day)
     strike_oi_change_ratios = {}
+    if not hasattr(build_option_chain_data, "_prev_oi_cache"):
+        build_option_chain_data._prev_oi_cache = {}
+    prev_oi_cache = build_option_chain_data._prev_oi_cache
     try:
         today = datetime.date.today()
         from_date = today - datetime.timedelta(days=5)
@@ -683,10 +686,16 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
             for opt_type in ("CE", "PE"):
                 instr = instruments_by_strike.get(cs, {}).get(opt_type)
                 if instr:
-                    hist = kite_client.get_daily_history(instr["instrument_token"], from_date, to_date, oi=True)
-                    if hist and hist[-1].get("oi") and hist[-1]["oi"] > 0:
+                    tok = instr["instrument_token"]
+                    ckey = (tok, str(today))
+                    prev_oi = prev_oi_cache.get(ckey)
+                    if prev_oi is None:
+                        hist = kite_client.get_daily_history(tok, from_date, to_date, oi=True)
+                        prev_oi = int(hist[-1].get("oi") or 0) if hist else 0
+                        prev_oi_cache[ckey] = prev_oi
+                    if prev_oi > 0:
                         cur_oi = strike_oi_data[cs].get(opt_type, 0)
-                        strike_oi_change_ratios[cs][opt_type] = cur_oi / hist[-1]["oi"]
+                        strike_oi_change_ratios[cs][opt_type] = cur_oi / prev_oi
     except Exception as exc:  # noqa: BLE001
         log(f"[engine] Option chain historical OI change fetch skipped ({exc!r})")
 
@@ -739,12 +748,22 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
         })
 
     spot_candles = None
+    if not hasattr(build_option_chain_data, "_candles_cache"):
+        build_option_chain_data._candles_cache = {}
+    candles_cache = build_option_chain_data._candles_cache
     try:
         spot_instr = get_spot_instrument(kite_client, ticker)
         if spot_instr and hasattr(kite_client, "get_intraday_history"):
-            now_dt = datetime.datetime.now()
-            start_dt = now_dt.replace(hour=9, minute=15, second=0, microsecond=0)
-            spot_candles = kite_client.get_intraday_history(spot_instr["instrument_token"], start_dt, now_dt, interval="5minute")
+            tok = spot_instr["instrument_token"]
+            now_ts = time.time()
+            cached_c = candles_cache.get(tok)
+            if cached_c and (now_ts - cached_c[0] < 60.0):
+                spot_candles = cached_c[1]
+            else:
+                now_dt = datetime.datetime.now()
+                start_dt = now_dt.replace(hour=9, minute=15, second=0, microsecond=0)
+                spot_candles = kite_client.get_intraday_history(tok, start_dt, now_dt, interval="5minute")
+                candles_cache[tok] = (now_ts, spot_candles)
     except Exception:
         spot_candles = None
 
@@ -915,12 +934,22 @@ def build_all_strikes_option_chain(
         })
 
     spot_candles = None
+    if not hasattr(build_option_chain_data, "_candles_cache"):
+        build_option_chain_data._candles_cache = {}
+    candles_cache = build_option_chain_data._candles_cache
     try:
         spot_instr = get_spot_instrument(kite_client, ticker)
         if spot_instr and hasattr(kite_client, "get_intraday_history"):
-            now_dt = datetime.datetime.now()
-            start_dt = now_dt.replace(hour=9, minute=15, second=0, microsecond=0)
-            spot_candles = kite_client.get_intraday_history(spot_instr["instrument_token"], start_dt, now_dt, interval="5minute")
+            tok = spot_instr["instrument_token"]
+            now_ts = time.time()
+            cached_c = candles_cache.get(tok)
+            if cached_c and (now_ts - cached_c[0] < 60.0):
+                spot_candles = cached_c[1]
+            else:
+                now_dt = datetime.datetime.now()
+                start_dt = now_dt.replace(hour=9, minute=15, second=0, microsecond=0)
+                spot_candles = kite_client.get_intraday_history(tok, start_dt, now_dt, interval="5minute")
+                candles_cache[tok] = (now_ts, spot_candles)
     except Exception:
         spot_candles = None
 
