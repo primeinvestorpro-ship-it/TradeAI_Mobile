@@ -10,12 +10,12 @@
   <script>
     (function () {
       try {
-        var t = localStorage.getItem('tradeai_theme') || 'violet';
+        var t = localStorage.getItem('tradeai_theme') || 'tradeai-pro';
         document.documentElement.setAttribute('data-theme', t);
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=3.7" />
+  <link rel="stylesheet" href="/static/style.css?v=3.8" />
 </head>
 <body>
   <!-- Top bar -->
@@ -133,27 +133,7 @@
         <button class="ticker-pill" data-symbol="TATAMOTORS">TATAMOTORS</button>
         <button class="ticker-pill" data-symbol="SBIN">SBIN</button>
       </div>
-      <div class="argon-header-actions">
-        <a href="/static/TradeAI.apk" download class="argon-pill-btn" style="background:rgba(45,206,137,0.15);color:#2dce89;border-color:rgba(45,206,137,0.4);text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Download TradeAI Android APK">📱 Android APK</a>
-        <div class="quick-filters-wrap" id="quickFiltersWrap" style="position:relative;display:inline-block;">
-          <button id="btnQuickFilters" class="argon-pill-btn" onclick="toggleQuickFilters(event)">Filters ▾</button>
-          <div id="quickFiltersDropdown" class="bell-dropdown hidden" style="width:240px;right:0;top:calc(100% + 8px);">
-            <div style="font-size:11px;font-weight:800;margin-bottom:8px;color:var(--th-title);">⚡ Quick Dashboard Filters</div>
-            <div style="font-size:10px;color:var(--th-muted);font-weight:700;margin-bottom:4px;">SIGNAL DIRECTION</div>
-            <div style="display:flex;gap:4px;margin-bottom:10px;">
-              <button type="button" class="btn btn-sm btn-primary" data-sig-filter="ALL" onclick="applyQuickSignalFilter('ALL')" style="flex:1;font-size:10px;padding:3px;">All</button>
-              <button type="button" class="btn btn-sm btn-secondary" data-sig-filter="BULL" onclick="applyQuickSignalFilter('BULL')" style="flex:1;font-size:10px;padding:3px;">Bull/Buy</button>
-              <button type="button" class="btn btn-sm btn-secondary" data-sig-filter="BEAR" onclick="applyQuickSignalFilter('BEAR')" style="flex:1;font-size:10px;padding:3px;">Bear/Sell</button>
-            </div>
-            <div style="font-size:10px;color:var(--th-muted);font-weight:700;margin-bottom:4px;">VIEW MODE</div>
-            <div style="display:flex;gap:4px;">
-              <button type="button" class="btn btn-sm btn-secondary" onclick="$('viewBtnBoth')?.click();toggleQuickFilters()" style="flex:1;font-size:10px;padding:3px;">Both</button>
-              <button type="button" class="btn btn-sm btn-secondary" onclick="$('viewBtnFutures')?.click();toggleQuickFilters()" style="flex:1;font-size:10px;padding:3px;">Futures</button>
-              <button type="button" class="btn btn-sm btn-secondary" onclick="$('viewBtnOptions')?.click();toggleQuickFilters()" style="flex:1;font-size:10px;padding:3px;">Options</button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div class="argon-header-actions"></div>
     </div>
   </header>
 
@@ -192,18 +172,6 @@
         <div id="livePriceTicker" class="ltp-sub">—</div>
       </section>
 
-      
-      <!-- Manual trade override -->
-      <section class="card">
-        <h3 class="card-title">Manual Override</h3>
-        <p class="card-hint">Skip analysis — enter directly</p>
-        <div class="btn-group-horiz">
-          <button id="btnLong" class="btn btn-long" disabled>▲ LONG</button>
-          <button id="btnShort" class="btn btn-short" disabled>▼ SHORT</button>
-        </div>
-      </section>
-
-      
       <!-- Mode toggle -->
       <section class="card">
         <h3 class="card-title">Trading Mode</h3>
@@ -305,6 +273,68 @@
 
     <!-- ───────────── MAIN CONTENT ───────────── -->
     <main class="content">
+
+      <!-- TRADEAI PRO Command Center Bento Grid -->
+      <section id="commandCenterBento" class="cc-bento-grid">
+        <!-- Left: Market Sentiment & Key Levels -->
+        <div class="cc-col">
+          <div class="card cc-panel">
+            <div class="cc-panel-title">Market Sentiment</div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-top:6px;">
+              <div>
+                <div id="ccSentimentText" style="font-size:20px;font-weight:800;color:#10b981;">NEUTRAL</div>
+                <div id="ccSentimentSub" class="muted" style="font-size:11px;">Trend Strength: —</div>
+              </div>
+              <div id="ccSentimentGauge" class="cc-gauge-badge">50%</div>
+            </div>
+          </div>
+          <div class="card cc-panel">
+            <div class="cc-panel-title">Key Levels (OI Walls)</div>
+            <div class="cc-levels-list" id="ccKeyLevels">
+              <div class="cc-lvl-row"><span style="color:#10b981;">● R1 (Ceil)</span><strong id="ccLvlR1">—</strong></div>
+              <div class="cc-lvl-row"><span style="color:#f43f5e;">● S1 (Floor)</span><strong id="ccLvlS1">—</strong></div>
+              <div class="cc-lvl-row"><span style="color:#38bdf8;">● ATM</span><strong id="ccLvlAtm">—</strong></div>
+              <div class="cc-lvl-row"><span style="color:#f59e0b;">● Straddle</span><strong id="ccLvlStraddle">—</strong></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Center: Live Dial -->
+        <div class="card cc-dial-card">
+          <div class="cc-dial-satellite-row">
+            <div class="cc-sat"><span class="muted">PCR</span><strong id="ccDialPcr" style="color:#10b981;">—</strong></div>
+            <div class="cc-sat"><span class="muted">CE OI</span><strong id="ccDialCeOi" style="color:#2dd4bf;">—</strong></div>
+          </div>
+          <div class="cc-dial-ring">
+            <div id="ccDialTicker" class="muted" style="font-size:11px;font-weight:800;letter-spacing:1px;">NIFTY 50</div>
+            <div id="ccDialSpot" style="font-size:26px;font-weight:800;color:#ffffff;">₹—</div>
+            <div id="ccDialBias" class="badge badge-bull" style="margin-top:4px;">LIVE FEED</div>
+          </div>
+          <div class="cc-dial-satellite-row">
+            <div class="cc-sat"><span class="muted">PE OI</span><strong id="ccDialPeOi" style="color:#f59e0b;">—</strong></div>
+            <div class="cc-sat"><span class="muted">MOVE REQ</span><strong id="ccDialReqMove" style="color:#38bdf8;">—</strong></div>
+          </div>
+        </div>
+
+        <!-- Right: Option Strike Heatmap & Account MTM -->
+        <div class="cc-col">
+          <div class="card cc-panel">
+            <div class="cc-panel-title" style="display:flex;justify-content:space-between;">
+              <span>Option Strike Heatmap</span>
+              <span class="muted" style="font-size:10px;">CE OI | PE OI</span>
+            </div>
+            <div id="ccHeatmapBody" style="display:flex;flex-direction:column;gap:5px;margin-top:6px;">
+              <div class="muted" style="font-size:11px;">Loading OI heatmap...</div>
+            </div>
+          </div>
+          <div class="card cc-panel">
+            <div class="cc-panel-title">Account MTM</div>
+            <div id="ccAccountMtmRow" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:6px;">
+              <div class="muted" style="font-size:11px;">Syncing accounts...</div>
+            </div>
+          </div>
+        </div>
+      </section>
 
       <!-- Progress bar -->
       <div id="progressBar" class="progress-container hidden">
@@ -1871,6 +1901,6 @@
     </div>
   </div>
 
-  <script src="/static/dashboard.js?v=6.2"></script>
+  <script src="/static/dashboard.js?v=6.3"></script>
 </body>
 </html>
