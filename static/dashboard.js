@@ -218,7 +218,7 @@ socket.on('engine_event', evt => {
   if (t === 'universe_ready') {
     const sym = evt.ticker || '';
     if ($('chartTicker')) $('chartTicker').textContent = sym;
-    livePriceTicker.textContent = evt.futures_tradingsymbol || sym;
+    if (livePriceTicker) livePriceTicker.textContent = evt.futures_tradingsymbol || sym;
     $('scoreTicker').textContent = sym;
     addLog(`Universe: ${evt.futures_tradingsymbol} | Expiry: ${evt.nearest_expiry} | Lot: ${evt.lot_size}`);
   }
@@ -277,7 +277,7 @@ socket.on('tick', tick => {
   if (tick.last_price != null) {
     lastTickByToken[tick.instrument_token] = tick.last_price;
     // Update LTP box (use any tick as price update)
-    livePriceBox.textContent = `₹${tick.last_price.toFixed(2)}`;
+    if (livePriceBox) livePriceBox.textContent = `₹${tick.last_price.toFixed(2)}`;
     // Feed chart
     if (candleSeries) {
       const ts = Math.floor(Date.now() / 1000);
@@ -952,13 +952,15 @@ function fetchAndShowFutures(query = '') {
   fetch(`/api/futures_symbols?q=${encodeURIComponent(query)}`)
     .then(r => r.json())
     .then(d => {
-      if (!d.ok || !d.symbols || !d.symbols.length) {
-        tickerDropdown.innerHTML = '<div class="ticker-dropdown-item"><span class="muted">No matching futures</span></div>';
+      const syms = (d.ok && d.symbols) ? d.symbols : [];
+      const contracts = (d.ok && d.contracts) ? d.contracts : [];
+      if (!syms.length && !contracts.length) {
+        tickerDropdown.innerHTML = '<div class="ticker-dropdown-item"><span class="muted">No matching futures or contracts</span></div>';
         tickerDropdown.classList.remove('hidden');
         return;
       }
       activeDropdownIndex = -1;
-      tickerDropdown.innerHTML = d.symbols.slice(0, 15).map((s, idx) => `
+      const symHtml = syms.slice(0, 10).map((s, idx) => `
         <div class="ticker-dropdown-item" data-index="${idx}" data-symbol="${s.symbol}">
           <div>
             <span class="ticker-item-symbol">${s.symbol}</span>
@@ -967,12 +969,32 @@ function fetchAndShowFutures(query = '') {
           <span class="ticker-item-sub">${s.tradingsymbol || (s.expiry ? 'Exp: ' + s.expiry : '')}</span>
         </div>
       `).join('');
+      const contractHtml = contracts.slice(0, 15).map((c, idx) => {
+        const ltpStr = c.ltp != null ? `₹${Number(c.ltp).toFixed(2)}` : '—';
+        const oiStr = c.oi != null ? `OI: ${Number(c.oi).toLocaleString('en-IN')}` : '';
+        return `
+        <div class="ticker-dropdown-item" data-index="${syms.length + idx}" data-symbol="${c.name}" data-contract="${c.tradingsymbol}" data-strike="${c.strike || ''}" data-opttype="${c.instrument_type || ''}">
+          <div>
+            <span class="ticker-item-symbol">${c.tradingsymbol}</span>
+            <span class="ticker-item-sub"> · ${c.segment || c.exchange} · Lot: ${c.lot_size || '—'}</span>
+          </div>
+          <span class="ticker-item-sub" style="color:#10b981;font-weight:700;">${ltpStr}${oiStr ? ' · ' + oiStr : ''}</span>
+        </div>`;
+      }).join('');
+      tickerDropdown.innerHTML = symHtml + contractHtml;
       tickerDropdown.classList.remove('hidden');
 
       tickerDropdown.querySelectorAll('.ticker-dropdown-item').forEach(item => {
         item.addEventListener('click', () => {
           const sym = item.getAttribute('data-symbol');
-          if (sym) selectTicker(sym);
+          const contract = item.getAttribute('data-contract');
+          if (contract) {
+            addLog(`📌 Contract stored for Quote/WS: ${contract}`);
+            if (sym) selectTicker(sym);
+            if (typeof loadOptionChain === 'function' && sym) loadOptionChain(sym);
+          } else if (sym) {
+            selectTicker(sym);
+          }
         });
       });
     })
@@ -986,7 +1008,7 @@ function selectTicker(symbol) {
   updateUrlQueryParam(sym);
 
   // Immediately reflect selected stock in UI
-  livePriceTicker.textContent = sym;
+  if (livePriceTicker) livePriceTicker.textContent = sym;
   if ($('chartTicker')) $('chartTicker').textContent = sym;
   $('scoreTicker').textContent = sym;
   $('scoreCompany').textContent = 'Selected — click Analyze to evaluate';
@@ -1076,7 +1098,7 @@ btnAnalyze.addEventListener('click', () => {
   $('scoreTicker').textContent = ticker;
   $('scoreCompany').textContent = 'Analyzing...';
   if ($('chartTicker')) $('chartTicker').textContent = ticker;
-  livePriceTicker.textContent = ticker;
+  if (livePriceTicker) livePriceTicker.textContent = ticker;
 
   // Persist ticker to settings immediately
   fetch('/api/settings', {
@@ -1218,11 +1240,9 @@ if (btnShort) btnShort.addEventListener('click', () => {
   });
 });
 
-/* ── Mode toggle ─────────────────────────────── */
-modeToggle.addEventListener('change', () => {
-  const live = modeToggle.checked;
+/* ── Mode toggle (button type) ───────────────── */
+window.setTradingMode = function(live) {
   if (live && !confirm('Switch to LIVE mode? Real orders will be placed.')) {
-    modeToggle.checked = false;
     return;
   }
   fetch('/api/mode', {
@@ -1231,11 +1251,22 @@ modeToggle.addEventListener('change', () => {
     body: JSON.stringify({live}),
   }).then(r => r.json()).then(d => {
     if (d.ok) {
-      modeLabel.textContent = live ? 'Live Orders' : 'Dry Run';
-      modeTag.className  = 'mode-tag ' + (live ? 'mode-live' : 'mode-dry');
-      modeTag.textContent = live ? 'LIVE' : 'DRY RUN';
+      if (modeToggle) modeToggle.checked = live;
+      if (modeLabel) modeLabel.textContent = live ? 'Live Orders' : 'Dry Run';
+      if (modeTag) {
+        modeTag.className  = 'mode-tag ' + (live ? 'mode-live' : 'mode-dry');
+        modeTag.textContent = live ? 'LIVE' : 'DRY RUN';
+      }
+      const btnDry = $('btnModeDry');
+      const btnLive = $('btnModeLive');
+      if (btnDry) btnDry.className = `btn btn-sm ${!live ? 'btn-primary' : 'btn-secondary'}`;
+      if (btnLive) btnLive.className = `btn btn-sm ${live ? 'btn-danger' : 'btn-secondary'}`;
     }
   });
+};
+
+if (modeToggle) modeToggle.addEventListener('change', () => {
+  window.setTradingMode(modeToggle.checked);
 });
 
 /* ── Settings Panel Toggle / Close ───────────── */
@@ -1324,8 +1355,8 @@ function pollLtp() {
   const sym = (tickerInput.value || '').trim().toUpperCase() || 'RELIANCE';
   fetch(`/api/spot_ltp?ticker=${encodeURIComponent(sym)}`).then(r => r.json()).then(d => {
     if (d.ok) {
-      livePriceBox.textContent    = `₹${d.ltp.toFixed(2)}`;
-      livePriceTicker.textContent = d.spot_symbol || d.ticker;
+      if (livePriceBox) livePriceBox.textContent    = `₹${d.ltp.toFixed(2)}`;
+      if (livePriceTicker) livePriceTicker.textContent = d.spot_symbol || d.ticker;
 
       // ── KPI Card 1: TOTAL SPOT / FUTURES ──────────────────────
       const kpiSpot = $('kpiSpotLtp');
@@ -2683,7 +2714,7 @@ function restoreState() {
   fetch('/api/last_analysis').then(r => r.json()).then(d => {
     if (d.universe) {
       if ($('chartTicker')) $('chartTicker').textContent = d.universe.ticker || '';
-      livePriceTicker.textContent = d.universe.futures_tradingsymbol || '';
+      if (livePriceTicker) livePriceTicker.textContent = d.universe.futures_tradingsymbol || '';
     }
     if (d.analysis) {
       renderScoreDashboard(d.analysis.result || d.analysis);

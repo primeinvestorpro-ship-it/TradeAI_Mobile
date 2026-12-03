@@ -179,25 +179,16 @@
       </section>
 
       
-      <!-- Live price -->
-      <section class="card">
-        <h3 class="card-title">Live Price</h3>
-        <div id="livePriceBox" class="ltp-display">—</div>
-        <div id="livePriceTicker" class="ltp-sub">—</div>
-      </section>
-
-      
-      <!-- Mode toggle -->
+      <!-- Mode toggle (button type) -->
       <section class="card">
         <h3 class="card-title">Trading Mode</h3>
-        <div class="mode-toggle-row">
-          <label class="toggle-label">
-            <input type="checkbox" id="modeToggle" {{ '' if settings.dry_run else 'checked' }} />
-            <span class="toggle-slider"></span>
-          </label>
-          <span id="modeLabel">{{ 'Live Orders' if not settings.dry_run else 'Dry Run' }}</span>
+        <input type="checkbox" id="modeToggle" style="display:none;" {{ '' if settings.dry_run else 'checked' }} />
+        <div class="btn-group-horiz" style="display:flex;gap:6px;">
+          <button type="button" id="btnModeDry" onclick="setTradingMode(false)" class="btn btn-sm {{ 'btn-primary' if settings.dry_run else 'btn-secondary' }}" style="flex:1;font-weight:700;">🧪 Dry Run</button>
+          <button type="button" id="btnModeLive" onclick="setTradingMode(true)" class="btn btn-sm {{ 'btn-danger' if not settings.dry_run else 'btn-secondary' }}" style="flex:1;font-weight:700;">⚡ Live Orders</button>
         </div>
-        <p class="card-hint">Flip this off (Dry Run) before going live.</p>
+        <div id="modeLabel" class="muted small" style="margin-top:6px;">{{ 'Live Orders' if not settings.dry_run else 'Dry Run' }}</div>
+        <p class="card-hint">Switch to Dry Run before testing.</p>
       </section>
 
       
@@ -1906,6 +1897,6 @@
     </div>
   </div>
 
-  <script src="/static/dashboard.js?v=6.4"></script>
+  <script src="/static/dashboard.js?v=6.5"></script>
 </body>
 </html>

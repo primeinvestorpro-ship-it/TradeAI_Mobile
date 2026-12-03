@@ -1051,14 +1051,42 @@ def get_report(filename):
 @app.route("/api/futures_symbols", methods=["GET"])
 def futures_symbols():
     """
-    Returns list of searchable/selectable NSE F&O stock futures.
-    Optional query parameter: ?q=... (e.g. /api/futures_symbols?q=RELI)
+    Returns list of searchable/selectable NSE F&O stock futures + matching instrument contracts
+    (e.g. `nifty 25800` returns matching CE/PE/FUT contracts with live Quote/WS OI & LTP).
     """
     query = request.args.get("q", "")
     with STATE_LOCK:
         kite_client = STATE["kite_client"]
     symbols = futures_engine.get_active_futures_symbols(kite_client=kite_client, query=query)
-    return jsonify({"ok": True, "count": len(symbols), "symbols": symbols})
+    contracts = []
+    if query and len(query.strip()) >= 2 and kite_client:
+        contracts = futures_engine.search_instrument_contracts(kite_client=kite_client, query=query, limit=20)
+    return jsonify({"ok": True, "count": len(symbols), "symbols": symbols, "contracts": contracts})
+
+
+@app.route("/api/contracts/search", methods=["GET"])
+def contracts_search_route():
+    """Searches full instrument dump by exchange, segment, and tradingsymbol/strike and fetches live OI & LTP."""
+    query = request.args.get("q", "")
+    exchange = request.args.get("exchange") or None
+    segment = request.args.get("segment") or None
+    with STATE_LOCK:
+        kite_client = STATE["kite_client"]
+    if not kite_client:
+        return jsonify({"ok": False, "error": "not logged in"}), 400
+    contracts = futures_engine.search_instrument_contracts(
+        kite_client=kite_client, query=query, exchange=exchange, segment=segment, limit=30
+    )
+    return jsonify({"ok": True, "count": len(contracts), "contracts": contracts})
+
+
+@app.route("/api/contracts/quotes", methods=["GET"])
+def contracts_quotes_route():
+    """Returns latest WebSocket / Quote OI & LTP for all stored trading contracts."""
+    with STATE_LOCK:
+        kite_client = STATE["kite_client"]
+    contracts = futures_engine.get_watched_contracts_quotes(kite_client=kite_client)
+    return jsonify({"ok": True, "count": len(contracts), "contracts": contracts})
 
 
 _LTP_CACHE = {}  # quote_key -> (timestamp, dict)

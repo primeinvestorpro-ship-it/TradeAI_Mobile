@@ -453,6 +453,144 @@ def get_active_futures_symbols(kite_client=None, query=None, max_lot_size=None):
     return symbols
 
 
+_WATCHED_CONTRACTS = {}  # "EXCH:TRADINGSYMBOL" -> contract metadata dict
+
+
+def search_instrument_contracts(
+    kite_client=None,
+    query: str = "",
+    exchange: str = None,
+    segment: str = None,
+    limit: int = 25,
+) -> list:
+    """
+    1. Fetch complete instrument dump (cached per exchange via kite_client.get_instruments).
+    2. Filter by required exchange, segment, and tradingsymbol/name/strike/type.
+    3. Store matching trading contracts in `_WATCHED_CONTRACTS` dict.
+    4. Fetch OI, LTP, and volume from WebSocket ticks or Quote call (`get_quote`).
+    """
+    if not kite_client or not getattr(kite_client, "kite", None):
+        return []
+
+    q_clean = (query or "").strip().upper()
+    if not q_clean:
+        return []
+    tokens_q = [t for t in q_clean.split() if t]
+    exch_list = [exchange.strip().upper()] if exchange else ["NFO", "BFO", "NSE", "BSE"]
+    seg_filter = segment.strip().upper() if segment else None
+    today = datetime.date.today()
+
+    matched = []
+    for exch in exch_list:
+        try:
+            dump = kite_client.get_instruments(exch) if hasattr(kite_client, "get_instruments") else kite_client.kite.instruments(exch)
+        except Exception:
+            continue
+        for inst in dump or []:
+            seg = str(inst.get("segment") or "").upper()
+            if seg_filter and seg != seg_filter:
+                continue
+            exp = inst.get("expiry")
+            if exp and isinstance(exp, datetime.date) and exp < today:
+                continue
+            tsym = str(inst.get("tradingsymbol") or "").upper()
+            name = str(inst.get("name") or "").upper()
+            itype = str(inst.get("instrument_type") or "").upper()
+            strike_val = inst.get("strike")
+            strike_str = str(int(strike_val)) if (strike_val and float(strike_val).is_integer()) else (str(strike_val) if strike_val else "")
+            haystack = f"{exch} {seg} {name} {tsym} {itype} {strike_str}"
+            if all(tok in haystack for tok in tokens_q):
+                key = f"{exch}:{tsym}"
+                contract = {
+                    "key": key,
+                    "instrument_token": inst.get("instrument_token"),
+                    "exchange": exch,
+                    "segment": seg,
+                    "tradingsymbol": tsym,
+                    "name": name or tsym,
+                    "instrument_type": itype,
+                    "strike": float(strike_val) if strike_val else 0.0,
+                    "expiry": str(exp) if exp else "",
+                    "lot_size": int(inst.get("lot_size") or 1),
+                    "ltp": None,
+                    "oi": None,
+                    "volume": None,
+                }
+                matched.append(contract)
+
+    # Sort: nearest expiry first, then NFO/BFO derivatives before EQ
+    matched.sort(key=lambda c: (c["expiry"] or "9999-99-99", 0 if c["instrument_type"] in ("CE", "PE", "FUT") else 1, c["tradingsymbol"]))
+    selected = matched[:max(1, min(50, int(limit or 25)))]
+
+    # Store contracts in dictionary for Quote / WebSocket streaming
+    for c in selected:
+        _WATCHED_CONTRACTS[c["key"]] = c
+
+    # Subscribe tokens to WebSocket if available & fetch live OI/LTP via WS or Quote
+    if selected:
+        ws_ticks = kite_client.get_all_ticks() if hasattr(kite_client, "get_all_ticks") else {}
+        if hasattr(kite_client, "subscribe_tokens"):
+            try:
+                tok_ids = [c["instrument_token"] for c in selected if c.get("instrument_token")]
+                if tok_ids:
+                    kite_client.subscribe_tokens(tok_ids)
+            except Exception:
+                pass
+        missing_keys = []
+        for c in selected:
+            tok = c.get("instrument_token")
+            t = ws_ticks.get(tok) if tok else None
+            if t and t.get("last_price") is not None:
+                c["ltp"] = t.get("last_price")
+                c["oi"] = t.get("oi")
+                c["volume"] = t.get("volume_traded")
+            else:
+                missing_keys.append(c["key"])
+        if missing_keys:
+            try:
+                quotes = kite_client.get_quote(missing_keys) or {}
+                for c in selected:
+                    qd = quotes.get(c["key"])
+                    if qd:
+                        c["ltp"] = qd.get("last_price")
+                        c["oi"] = qd.get("oi")
+                        c["volume"] = qd.get("volume")
+            except Exception:
+                pass
+
+    return selected
+
+
+def get_watched_contracts_quotes(kite_client=None) -> list:
+    """Returns all stored `_WATCHED_CONTRACTS` enriched with latest WebSocket / Quote OI & LTP."""
+    contracts = list(_WATCHED_CONTRACTS.values())
+    if not contracts or not kite_client:
+        return contracts
+    ws_ticks = kite_client.get_all_ticks() if hasattr(kite_client, "get_all_ticks") else {}
+    missing_keys = []
+    for c in contracts:
+        tok = c.get("instrument_token")
+        t = ws_ticks.get(tok) if tok else None
+        if t and t.get("last_price") is not None:
+            c["ltp"] = t.get("last_price")
+            c["oi"] = t.get("oi")
+            c["volume"] = t.get("volume_traded")
+        else:
+            missing_keys.append(c["key"])
+    if missing_keys:
+        try:
+            quotes = kite_client.get_quote(missing_keys[:50]) or {}
+            for c in contracts:
+                qd = quotes.get(c["key"])
+                if qd:
+                    c["ltp"] = qd.get("last_price")
+                    c["oi"] = qd.get("oi")
+                    c["volume"] = qd.get("volume")
+        except Exception:
+            pass
+    return contracts
+
+
 def _setup_universe_and_ticker(kite_client, settings, log, on_event, on_tick) -> dict:
     ticker = settings["ticker"]
     exchange = settings.get("exchange", "NSE")
