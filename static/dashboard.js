@@ -383,7 +383,6 @@ function renderScoreDashboard(data) {
   $('postAnalysisBtns').classList.remove('hidden');
   hasScoreData = true;
   applyViewMode(currentViewMode);
-  updateCommandCenterFromChain(chainData);
 }
 
 /* ── Option Chain renderer (ATM +/- 5 strikes) ─ */
@@ -532,7 +531,6 @@ function renderOptionChain(chainData) {
   }
 
   applyViewMode(currentViewMode);
-  updateCommandCenterFromChain(chainData);
 }
 
 function loadOptionChain(ticker) {
@@ -3437,7 +3435,6 @@ function renderGuardianState(st) {
       </div>`;
     }).join('');
   }
-  updateCommandCenterAccounts(st);
 }
 
 let currentGuardianAccountId = 'all';
@@ -3780,7 +3777,7 @@ setTimeout(() => {
   };
 
   const saved = (function () {
-    try { return localStorage.getItem(THEME_KEY) || 'tradeai-pro'; } catch (e) { return 'tradeai-pro'; }
+    try { return localStorage.getItem(THEME_KEY) || 'violet'; } catch (e) { return 'violet'; }
   })();
   applyTheme(saved);
 
@@ -4612,66 +4609,3 @@ window.guardianExitBySide = async function(targetSide) {
   }
   refreshGuardianStatus();
 };
-
-// ── Command Center Bento Live Sync ───────────────────────────────────────────
-function updateCommandCenterFromChain(c) {
-  if (!c) return;
-  const bias = (c.oi_bias || 'NEUTRAL').toUpperCase();
-  const upPct = Math.round((c.upside_probability != null ? c.upside_probability : 0.5) * 100);
-  if ($('ccSentimentText')) {
-    $('ccSentimentText').textContent = bias;
-    $('ccSentimentText').style.color = bias === 'BULLISH' ? '#10b981' : (bias === 'BEARISH' ? '#f43f5e' : '#f59e0b');
-  }
-  if ($('ccSentimentSub')) $('ccSentimentSub').textContent = `Upside ${upPct}% · Downside ${100 - upPct}%`;
-  if ($('ccSentimentGauge')) $('ccSentimentGauge').textContent = `${upPct}%`;
-  if ($('ccLvlR1')) $('ccLvlR1').textContent = c.resistance_strike ? `₹${c.resistance_strike}` : '—';
-  if ($('ccLvlS1')) $('ccLvlS1').textContent = c.support_strike ? `₹${c.support_strike}` : '—';
-  if ($('ccLvlAtm')) $('ccLvlAtm').textContent = c.atm_strike ? `₹${c.atm_strike}` : '—';
-  if ($('ccLvlStraddle')) $('ccLvlStraddle').textContent = c.net_premium != null ? `₹${Number(c.net_premium).toFixed(1)}` : '—';
-
-  if ($('ccDialTicker')) $('ccDialTicker').textContent = c.ticker || 'NIFTY 50';
-  if ($('ccDialSpot')) $('ccDialSpot').textContent = c.spot_price != null ? `₹${Number(c.spot_price).toLocaleString('en-IN')}` : '₹—';
-  if ($('ccDialBias')) {
-    $('ccDialBias').textContent = bias;
-    $('ccDialBias').className = `badge ${bias === 'BULLISH' ? 'badge-bull' : (bias === 'BEARISH' ? 'badge-bear' : 'badge-neutral')}`;
-  }
-  if ($('ccDialPcr')) $('ccDialPcr').textContent = c.pcr != null ? Number(c.pcr).toFixed(2) : '—';
-  if ($('ccDialCeOi')) $('ccDialCeOi').textContent = c.total_call_oi ? `${(c.total_call_oi / 100000).toFixed(1)}L` : '—';
-  if ($('ccDialPeOi')) $('ccDialPeOi').textContent = c.total_put_oi ? `${(c.total_put_oi / 100000).toFixed(1)}L` : '—';
-  if ($('ccDialReqMove')) $('ccDialReqMove').textContent = c.required_move_both != null ? `±${Number(c.required_move_both).toFixed(0)} pts` : '—';
-
-  const hm = $('ccHeatmapBody');
-  if (hm && Array.isArray(c.rows) && c.rows.length) {
-    const mid = Math.floor(c.rows.length / 2);
-    const slice = c.rows.slice(Math.max(0, mid - 2), Math.min(c.rows.length, mid + 3)).reverse();
-    const maxOi = Math.max(1, ...slice.flatMap(r => [Number(r.ce?.oi || 0), Number(r.pe?.oi || 0)]));
-    hm.innerHTML = slice.map(r => {
-      const ceW = Math.round((Number(r.ce?.oi || 0) / maxOi) * 100);
-      const peW = Math.round((Number(r.pe?.oi || 0) / maxOi) * 100);
-      return `<div class="cc-hm-row">
-        <div class="cc-hm-bar-left" style="width:${ceW}%;"></div>
-        <strong style="text-align:center;color:${r.is_atm ? '#10b981' : 'var(--th-title)'};">${r.strike}</strong>
-        <div class="cc-hm-bar-right" style="width:${peW}%;"></div>
-      </div>`;
-    }).join('');
-  }
-}
-
-function updateCommandCenterAccounts(st) {
-  const el = $('ccAccountMtmRow');
-  if (!el || !st) return;
-  const accs = st.accounts || [];
-  const comb = (st.combined && st.combined.day_total_pnl != null) ? Number(st.combined.day_total_pnl) : Number(st.day_total_pnl || 0);
-  const cCol = comb >= 0 ? '#10b981' : '#f43f5e';
-  el.innerHTML = accs.map(a => {
-    const d = Number(a.day_total_pnl || 0);
-    const col = d >= 0 ? '#10b981' : '#f43f5e';
-    return `<div style="flex:1;padding:6px 8px;border-radius:10px;background:var(--th-surface);border:1px solid ${col};text-align:center;">
-      <div class="muted" style="font-size:9px;font-weight:700;">${(a.user_name || a.account_id).split(' ')[0]}</div>
-      <div style="font-size:13px;font-weight:800;color:${col};">${d >= 0 ? '+' : ''}₹${d.toFixed(0)}</div>
-    </div>`;
-  }).join('') + `<div style="flex:1;padding:6px 8px;border-radius:10px;background:var(--th-surface);border:1px solid var(--th-border);text-align:center;">
-    <div class="muted" style="font-size:9px;font-weight:700;">Combined</div>
-    <div style="font-size:13px;font-weight:800;color:${cCol};">${comb >= 0 ? '+' : ''}₹${comb.toFixed(0)}</div>
-  </div>`;
-}
