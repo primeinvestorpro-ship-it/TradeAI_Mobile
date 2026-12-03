@@ -3408,7 +3408,7 @@ function renderGuardianState(st) {
         <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
           <strong style="font-size:12px;color:#0f172a;">${isLogged ? '🟢' : '⚪'} ${live.user_name || a.label || aid}</strong>
           <div style="display:flex;align-items:center;gap:4px;">
-            <span class="badge ${a.dry_run ? 'badge-neutral' : 'badge-success live-blink-badge'}" style="font-size:9px;">${a.dry_run ? 'SIM' : 'LIVE'}</span>
+            <span class="badge ${a.dry_run ? 'badge-neutral' : (isMarketOpenIST() ? 'badge-success live-blink-badge' : 'mkt-closed-badge')}" style="font-size:9px;">${a.dry_run ? 'SIM' : (isMarketOpenIST() ? 'LIVE' : 'CLOSED')}</span>
             ${isLogged ? `<button type="button" class="btn btn-danger btn-sm" onclick="event.stopPropagation(); guardianExitAccount('${aid}')" style="padding:1px 6px;font-size:10px;font-weight:700;">Exit All</button>` : ''}
           </div>
         </div>
@@ -4058,7 +4058,91 @@ window.renderMarketRegimeBanner = function(regime, ticker) {
   if (msgEl) msgEl.textContent = (regime.warnings || []).join('  |  ');
   const metEl = $('regimeMetrics');
   if (metEl) metEl.textContent = `Day Range: ${regime.day_range_pct || 0}% · Trend Efficiency: ${Math.round((regime.efficiency_ratio || 0) * 100)}%`;
+
+  // Auto fire-alarm popup when High Volatility or Range-Bound / Choppy is active
+  if (regime.is_high_volatility || regime.is_range_bound) {
+    triggerRegimeFireAlarm(regime, ticker);
+  }
 };
+
+let _lastAckRegimeKey = '';
+function _playFireAlarmBeep() {
+  try {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return;
+    const ctx = new AudioCtx();
+    [0, 0.22, 0.44].forEach(offset => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(880, ctx.currentTime + offset);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime + offset);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.16);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start(ctx.currentTime + offset);
+      osc.stop(ctx.currentTime + offset + 0.17);
+    });
+  } catch (e) {}
+}
+
+window.triggerRegimeFireAlarm = function(regime, ticker) {
+  const key = `${ticker}|${!!regime.is_high_volatility}|${!!regime.is_range_bound}|${!!regime.is_expiry_day}`;
+  if (_lastAckRegimeKey === key) return;
+  const modal = $('regimeAlarmPopup');
+  if (!modal) return;
+  modal.dataset.alarmKey = key;
+  if ($('alarmPopupSub')) $('alarmPopupSub').textContent = `${ticker} · Immediate Risk Warning`;
+  if ($('alarmPopupBadges')) {
+    const b = [];
+    if (regime.is_high_volatility) b.push('<span class="badge" style="background:#ff1e42;color:#fff;font-weight:800;">🌪️ HIGH VOLATILITY</span>');
+    if (regime.is_range_bound) b.push('<span class="badge" style="background:#e11d48;color:#fff;font-weight:800;">↔️ RANGE-BOUND / CHOPPY</span>');
+    if (regime.is_expiry_day) b.push('<span class="badge" style="background:#f59e0b;color:#111827;font-weight:800;">⚡ EXPIRY DAY</span>');
+    $('alarmPopupBadges').innerHTML = b.join('');
+  }
+  if ($('alarmPopupMessages')) $('alarmPopupMessages').innerHTML = (regime.warnings || []).map(w => `<div>• ${w}</div>`).join('');
+  if ($('alarmPopupMetrics')) $('alarmPopupMetrics').textContent = `Day Range: ${regime.day_range_pct || 0}% · Trend Efficiency: ${Math.round((regime.efficiency_ratio || 0) * 100)}%`;
+  modal.classList.remove('hidden');
+  _playFireAlarmBeep();
+};
+
+window.dismissRegimeAlarm = function() {
+  const modal = $('regimeAlarmPopup');
+  if (!modal) return;
+  _lastAckRegimeKey = modal.dataset.alarmKey || _lastAckRegimeKey;
+  modal.classList.add('hidden');
+};
+
+window.isMarketOpenIST = function() {
+  try {
+    const now = new Date();
+    const ist = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+    const day = ist.getDay(); // 0=Sun, 6=Sat
+    if (day === 0 || day === 6) return false;
+    const mins = ist.getHours() * 60 + ist.getMinutes();
+    return mins >= (9 * 60 + 15) && mins <= (15 * 60 + 30);
+  } catch (e) {
+    return true;
+  }
+};
+
+function syncMarketHoursBadges() {
+  const tag = $('modeTag');
+  if (!tag) return;
+  const isDry = tag.classList.contains('mode-dry');
+  if (isDry) return;
+  if (isMarketOpenIST()) {
+    tag.textContent = 'LIVE';
+    tag.classList.remove('mkt-closed-badge');
+    tag.classList.add('mode-live');
+  } else {
+    tag.textContent = 'MKT CLOSED';
+    tag.classList.add('mkt-closed-badge');
+    tag.classList.remove('mode-live');
+  }
+}
+setInterval(syncMarketHoursBadges, 30000);
+setTimeout(syncMarketHoursBadges, 100);
 
 // ── Daily P&L & Trade Journal Modal ──────────────────────────────────────────
 window.openJournalModal = async function() {

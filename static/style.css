@@ -2485,3 +2485,90 @@ tbody tr:hover {
   border-color: var(--th-accent) !important;
   color: var(--th-text) !important;
 }
+
+/* ── Guardian 2-Tier Risk Rules Grid & Fire-Alarm Popup ───────────────────── */
+.gd-rules-wrap {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--th-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gd-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.gd-rule-box {
+  background: var(--th-surface);
+  border: 1px solid var(--th-border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.gd-rule-lbl {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--th-muted);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.gd-rule-input {
+  width: 100%;
+  padding: 5px 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 800;
+}
+
+.gd-pro-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--th-surface);
+  border: 1px solid var(--th-border);
+}
+
+.gd-pro-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--th-text);
+  cursor: pointer;
+}
+
+@keyframes fireAlarmPulse {
+  0%, 100% {
+    border: 2.5px solid #ff1e42;
+    box-shadow: 0 0 28px rgba(255, 30, 66, 0.75), inset 0 0 18px rgba(255, 30, 66, 0.25);
+  }
+  50% {
+    border: 2.5px solid #ff8fa3;
+    box-shadow: 0 0 8px rgba(255, 30, 66, 0.25), inset 0 0 4px rgba(255, 30, 66, 0.08);
+  }
+}
+
+.fire-alarm-card {
+  animation: fireAlarmPulse 0.9s ease-in-out infinite;
+}
+
+.mkt-closed-badge {
+  background: var(--th-hover) !important;
+  color: var(--th-muted) !important;
+  border: 1px solid var(--th-border) !important;
+  animation: none !important;
+}

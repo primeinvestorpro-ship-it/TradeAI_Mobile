@@ -15,7 +15,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=3.3" />
+  <link rel="stylesheet" href="/static/style.css?v=3.4" />
 </head>
 <body>
   <!-- Top bar -->
@@ -306,77 +306,6 @@
     <!-- ───────────── MAIN CONTENT ───────────── -->
     <main class="content">
 
-      <!-- Argon Signature 4 KPI Stat Cards (Hero Row from Image) -->
-      <div class="argon-kpi-grid">
-        <!-- Card 1: SPOT & FUTURES LTP (Red/Coral Circle #f5365c) -->
-        <div class="argon-kpi-card">
-          <div class="argon-kpi-inner">
-            <div class="argon-kpi-content">
-              <span class="argon-kpi-label">TOTAL SPOT / FUTURES</span>
-              <span class="argon-kpi-number" id="kpiSpotLtp">₹—</span>
-            </div>
-            <div class="argon-kpi-icon icon-danger">
-              <span>📈</span>
-            </div>
-          </div>
-          <div class="argon-kpi-sub">
-            <span class="argon-trend text-warning" id="kpiLtpTrend">— %</span>
-            <span class="argon-sub-text" id="kpiFutLtp">Loading...</span>
-          </div>
-        </div>
-
-        <!-- Card 2: MARKET SENTIMENT (Orange Circle #fb6340) -->
-        <div class="argon-kpi-card">
-          <div class="argon-kpi-inner">
-            <div class="argon-kpi-content">
-              <span class="argon-kpi-label">MARKET SENTIMENT</span>
-              <span class="argon-kpi-number" id="kpiSentiment">BULLISH</span>
-            </div>
-            <div class="argon-kpi-icon icon-warning">
-              <span>⚡</span>
-            </div>
-          </div>
-          <div class="argon-kpi-sub">
-            <span class="argon-trend text-success" id="kpiVwapStatus">↑ 100%</span>
-            <span class="argon-sub-text" id="kpiAvwapVal">Intraday VWAP Hold</span>
-          </div>
-        </div>
-
-        <!-- Card 3: OPTION CHAIN PCR (Green Circle #2dce89) -->
-        <div class="argon-kpi-card">
-          <div class="argon-kpi-inner">
-            <div class="argon-kpi-content">
-              <span class="argon-kpi-label">OPTION CHAIN PCR</span>
-              <span class="argon-kpi-number" id="kpiPcrVal">1.25</span>
-            </div>
-            <div class="argon-kpi-icon icon-success">
-              <span>🎯</span>
-            </div>
-          </div>
-          <div class="argon-kpi-sub">
-            <span class="argon-trend text-success" id="kpiPcrBias">↑ Bullish</span>
-            <span class="argon-sub-text" id="kpiWalls">Put Writing Dominant</span>
-          </div>
-        </div>
-
-        <!-- Card 4: LAST SIGNAL (Purple Circle #5e72e4) -->
-        <div class="argon-kpi-card">
-          <div class="argon-kpi-inner">
-            <div class="argon-kpi-content">
-              <span class="argon-kpi-label">LAST SIGNAL</span>
-              <span class="argon-kpi-number" id="kpiScannerVal" style="font-size:1.6rem;">NO TRADE</span>
-            </div>
-            <div class="argon-kpi-icon icon-primary">
-              <span>⚡</span>
-            </div>
-          </div>
-          <div class="argon-kpi-sub">
-            <span class="argon-trend text-warning" id="kpiActiveStrategies">Score: — • NIFTY</span>
-            <span class="argon-sub-text" id="kpiSignalsCount">Awaiting Signal</span>
-          </div>
-        </div>
-      </div>
-
       <!-- Progress bar -->
       <div id="progressBar" class="progress-container hidden">
         <div class="progress-inner">
@@ -447,50 +376,53 @@
         <!-- Individual Account MTM & SL Summary Cards -->
         <div id="guardianPerAccountCards" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;padding:10px 0;border-bottom:1px solid #f1f5f9;"></div>
 
-        <!-- Inline MTM SL & Trailing SL Controls -->
-        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;padding:10px 0;border-bottom:1px solid #f1f5f9;font-size:12px;">
-          <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-            <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;">
-              <input type="checkbox" id="gdMtmSlEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('mtm_sl_enabled', True) }} />
-              MTM Stop Loss (₹):
-              <input type="number" id="gdMaxLoss" oninput="window._guardianInputsDirty=true" value="{{ settings.get('max_loss', 4000) }}" step="100" min="100" style="width:78px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#dc2626;" />
-            </label>
-            <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;">
-              <input type="checkbox" id="gdTrailEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('trailing_sl_enabled', True) }} />
-              Trailing SL · Activate @ ₹:
-              <input type="number" id="gdTrailAct" oninput="window._guardianInputsDirty=true" value="{{ settings.get('trailing_activation', 1500) }}" step="100" min="100" style="width:74px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#059669;" />
-              Trail Gap ₹:
-              <input type="number" id="gdTrailGap" oninput="window._guardianInputsDirty=true" value="{{ settings.get('trailing_gap', 750) }}" step="50" min="50" style="width:68px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#0284c7;" />
-            </label>
-            <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;">
-              <input type="checkbox" id="gdPerPosEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('per_pos_sl_enabled', True) }} />
-              Per-Pos SL (%):
-              <input type="number" id="gdPerPosPct" oninput="window._guardianInputsDirty=true" value="{{ settings.get('per_pos_sl_pct', 25) }}" step="1" min="1" max="95" style="width:54px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#dc2626;" />
-            </label>
-            <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;">
-              <input type="checkbox" id="gdTargetEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('target_enabled', False) }} />
-              Target (₹):
-              <input type="number" id="gdTargetProfit" oninput="window._guardianInputsDirty=true" value="{{ settings.get('target_profit', 8000) }}" step="100" min="100" style="width:74px;padding:3px 6px;border:1px solid #cbd5e1;border-radius:4px;font-weight:700;color:#16a34a;" />
-            </label>
-            <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;" title="Auto-step Target higher and lock ~80-90% profit via Trailing SL instead of exiting 100%">
-              <input type="checkbox" id="gdRunnerTargetEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('runner_target_enabled', True) }} />
-              Runner Target
-            </label>
-            <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;" title="Book 50% of lots at Target 1 and trail the remaining 50%">
-              <input type="checkbox" id="gdPartialBookEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('partial_book_enabled', False) }} />
-              50% Book @ T1
-            </label>
-            <label style="display:inline-flex;align-items:center;gap:4px;font-weight:600;color:#1e293b;" title="Require 2 consecutive polls below Trailing SL to avoid 1-tick spread wicks">
-              <input type="checkbox" id="gdWickFilterEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('wick_filter_enabled', False) }} />
-              2s Wick Filter
-            </label>
+        <!-- Clean 2-Tier Risk Rules Grid -->
+        <div class="gd-rules-wrap">
+          <div class="gd-rules-grid">
+            <div class="gd-rule-box">
+              <label class="gd-rule-lbl"><input type="checkbox" id="gdMtmSlEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('mtm_sl_enabled', True) }} /> MTM Stop Loss (₹)</label>
+              <input type="number" id="gdMaxLoss" oninput="window._guardianInputsDirty=true" value="{{ settings.get('max_loss', 4000) }}" step="100" min="100" class="gd-rule-input" style="color:#f43f5e;" />
+            </div>
+            <div class="gd-rule-box">
+              <label class="gd-rule-lbl"><input type="checkbox" id="gdTrailEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('trailing_sl_enabled', True) }} /> Trailing SL · Activate @ ₹</label>
+              <input type="number" id="gdTrailAct" oninput="window._guardianInputsDirty=true" value="{{ settings.get('trailing_activation', 1500) }}" step="100" min="100" class="gd-rule-input" style="color:#10b981;" />
+            </div>
+            <div class="gd-rule-box">
+              <label class="gd-rule-lbl">Trail Gap (₹)</label>
+              <input type="number" id="gdTrailGap" oninput="window._guardianInputsDirty=true" value="{{ settings.get('trailing_gap', 750) }}" step="50" min="50" class="gd-rule-input" style="color:#38bdf8;" />
+            </div>
+            <div class="gd-rule-box">
+              <label class="gd-rule-lbl"><input type="checkbox" id="gdPerPosEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('per_pos_sl_enabled', True) }} /> Per-Pos SL (%)</label>
+              <input type="number" id="gdPerPosPct" oninput="window._guardianInputsDirty=true" value="{{ settings.get('per_pos_sl_pct', 25) }}" step="1" min="1" max="95" class="gd-rule-input" style="color:#f43f5e;" />
+            </div>
+            <div class="gd-rule-box">
+              <label class="gd-rule-lbl"><input type="checkbox" id="gdTargetEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('target_enabled', False) }} /> Target (₹)</label>
+              <input type="number" id="gdTargetProfit" oninput="window._guardianInputsDirty=true" value="{{ settings.get('target_profit', 8000) }}" step="100" min="100" class="gd-rule-input" style="color:#10b981;" />
+            </div>
           </div>
-          <div style="display:flex;align-items:center;gap:8px;">
-            <span id="gdEditingAccountLabel" style="font-size:11px;font-weight:700;color:#0284c7;background:#e0f2fe;padding:2px 8px;border-radius:4px;">Account: Primary Kite</span>
-            <span id="gdSaveMsg" style="font-size:11px;color:#059669;font-weight:600;"></span>
-            <button type="button" class="btn btn-primary btn-sm" onclick="saveGuardianConfig()" style="font-weight:700;padding:4px 10px;">
-              💾 Apply &amp; Arm SL
-            </button>
+
+          <div class="gd-pro-bar">
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
+              <label class="gd-pro-toggle" title="Auto-step Target higher and lock ~80-90% profit via Trailing SL instead of exiting 100%">
+                <input type="checkbox" id="gdRunnerTargetEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('runner_target_enabled', True) }} />
+                🚀 Runner Target
+              </label>
+              <label class="gd-pro-toggle" title="Book 50% of lots at Target 1 and trail the remaining 50%">
+                <input type="checkbox" id="gdPartialBookEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('partial_book_enabled', False) }} />
+                💰 50% Book @ T1
+              </label>
+              <label class="gd-pro-toggle" title="Require 2 consecutive polls below Trailing SL to avoid 1-tick spread wicks">
+                <input type="checkbox" id="gdWickFilterEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('wick_filter_enabled', False) }} />
+                🛡️ 2s Wick Filter
+              </label>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+              <span id="gdEditingAccountLabel" class="badge badge-info" style="font-size:11px;padding:4px 10px;">SL Rules: Primary Kite</span>
+              <span id="gdSaveMsg" style="font-size:11px;color:#10b981;font-weight:700;"></span>
+              <button type="button" class="btn btn-primary btn-sm" onclick="saveGuardianConfig()" style="font-weight:800;padding:6px 14px;">
+                💾 Apply &amp; Arm SL
+              </button>
+            </div>
           </div>
         </div>
 
@@ -1816,6 +1748,28 @@
     </div>
   </div>
 
-  <script src="/static/dashboard.js?v=5.8"></script>
+  <!-- Fire-Alarm Market Regime Risk Auto-Popup -->
+  <div id="regimeAlarmPopup" class="modal-overlay hidden" style="position:fixed;inset:0;background:rgba(15,4,8,0.82);z-index:2600;display:flex;align-items:center;justify-content:center;padding:16px;">
+    <div class="fire-alarm-card" style="width:min(520px,95vw);border-radius:16px;padding:20px;background:#1a090e;color:#fff1f2;display:flex;flex-direction:column;gap:12px;">
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+        <div style="display:flex;align-items:center;gap:10px;">
+          <span style="font-size:26px;">🚨</span>
+          <div>
+            <div style="font-size:16px;font-weight:800;color:#ff4d6d;letter-spacing:0.4px;">MARKET RISK ALARM</div>
+            <div id="alarmPopupSub" style="font-size:11px;color:#fda4af;">High Volatility / Range-Bound Condition Detected</div>
+          </div>
+        </div>
+        <button type="button" class="btn btn-sm btn-danger" onclick="dismissRegimeAlarm()">✕ Dismiss</button>
+      </div>
+      <div id="alarmPopupBadges" style="display:flex;gap:8px;flex-wrap:wrap;"></div>
+      <div id="alarmPopupMessages" style="font-size:13px;line-height:1.55;padding:10px 12px;border-radius:10px;background:rgba(244,63,94,0.14);border:1px solid rgba(244,63,94,0.4);"></div>
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span id="alarmPopupMetrics" style="font-size:11px;color:#fda4af;font-weight:700;"></span>
+        <button type="button" class="btn btn-sm btn-danger" onclick="dismissRegimeAlarm()" style="font-weight:800;padding:6px 16px;">Acknowledge Alert</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/static/dashboard.js?v=5.9"></script>
 </body>
 </html>
