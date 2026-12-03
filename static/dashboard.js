@@ -4779,7 +4779,7 @@ function isAtmEdgeWindowIST() {
   const day = ist.getDay();
   if (day === 0 || day === 6) return false;
   const mins = ist.getHours() * 60 + ist.getMinutes();
-  return (mins >= 9 * 60 + 30 && mins <= 11 * 60) || (mins >= 13 * 60 + 15 && mins <= 14 * 60 + 30);
+  return (mins >= 9 * 60 + 30 && mins < 11 * 60) || (mins >= 13 * 60 + 15 && mins < 14 * 60 + 30);
 }
 
 // Background ATM Edge check every 60s ONLY during 09:30–11:00 & 13:15–14:30 IST (paused in between)

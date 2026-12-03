@@ -485,7 +485,10 @@ def test_atm_edge_engine_evaluates_filters_and_time_cutoff():
     import datetime
     import atm_edge_engine
 
-    # Past 14:00 IST -> auto NO TRADE
+    # Past 14:30 IST -> auto NO TRADE; 11:00-13:15 IST -> PAUSED
+    assert atm_edge_engine.is_atm_edge_monitoring_window(datetime.datetime(2026, 12, 3, 10, 0))[0] is True
+    assert atm_edge_engine.is_atm_edge_monitoring_window(datetime.datetime(2026, 12, 3, 12, 0))[0] is False
+    assert atm_edge_engine.is_atm_edge_monitoring_window(datetime.datetime(2026, 12, 3, 13, 30))[0] is True
     late = datetime.datetime(2026, 12, 3, 14, 30)
     res_late = atm_edge_engine.evaluate_atm_edge(
         spot_price=25650.0,

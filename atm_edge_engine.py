@@ -31,11 +31,11 @@ def is_atm_edge_monitoring_window(now_dt: Optional[datetime.datetime] = None) ->
     if dt.weekday() >= 5:
         return False, "PAUSED · Weekend (Monitors 09:30–11:00 & 13:15–14:30 IST)"
     hhmm = (dt.hour, dt.minute)
-    if (9, 30) <= hhmm <= (11, 0):
+    if (9, 30) <= hhmm < (11, 0):
         return True, "ACTIVE · Morning Window (09:30–11:00 IST)"
-    if (13, 15) <= hhmm <= (14, 30):
+    if (13, 15) <= hhmm < (14, 30):
         return True, "ACTIVE · Afternoon Window (13:15–14:30 IST)"
-    if (11, 0) < hhmm < (13, 15):
+    if (11, 0) <= hhmm < (13, 15):
         return False, "PAUSED · Mid-day Pause (11:00–13:15 IST)"
     return False, "PAUSED · Outside 09:30–11:00 & 13:15–14:30 IST"
 
