@@ -1089,6 +1089,62 @@ def contracts_quotes_route():
     return jsonify({"ok": True, "count": len(contracts), "contracts": contracts})
 
 
+_MARKET_OVERVIEW_CACHE = {"ts": 0.0, "data": []}
+
+
+@app.route("/api/market_overview", methods=["GET"])
+def market_overview_route():
+    """
+    Returns live compact index cards for NIFTY 50, BANKNIFTY, FINNIFTY, SENSEX,
+    MIDCPNIFTY, and INDIA VIX using Kite REST get_quote (cached 3s).
+    """
+    with STATE_LOCK:
+        kite_client = STATE["kite_client"]
+    if not kite_client:
+        return jsonify({"ok": False, "error": "not logged in", "indices": []}), 400
+
+    now_ts = time.time()
+    if _MARKET_OVERVIEW_CACHE["data"] and (now_ts - _MARKET_OVERVIEW_CACHE["ts"] < 3.0):
+        return jsonify({"ok": True, "indices": _MARKET_OVERVIEW_CACHE["data"], "cached": True})
+
+    index_defs = [
+        ("NIFTY", "NIFTY 50", "NSE:NIFTY 50"),
+        ("BANKNIFTY", "BANKNIFTY", "NSE:NIFTY BANK"),
+        ("FINNIFTY", "FINNIFTY", "NSE:NIFTY FIN SERVICE"),
+        ("SENSEX", "SENSEX", "BSE:SENSEX"),
+        ("MIDCPNIFTY", "MIDCPNIFTY", "NSE:NIFTY MID SELECT"),
+        ("INDIA VIX", "INDIA VIX", "NSE:INDIA VIX"),
+    ]
+    try:
+        q = kite_client.get_quote([x[2] for x in index_defs]) or {}
+        ts_str = datetime.datetime.now().strftime("%H:%M:%S IST")
+        out = []
+        for sym, label, qkey in index_defs:
+            d = q.get(qkey) or {}
+            ltp = d.get("last_price")
+            ohlc = d.get("ohlc") or {}
+            prev_close = ohlc.get("close")
+            chg = (float(ltp) - float(prev_close)) if (ltp is not None and prev_close) else d.get("net_change")
+            chg_pct = ((chg / float(prev_close)) * 100.0) if (chg is not None and prev_close) else None
+            out.append({
+                "symbol": sym,
+                "label": label,
+                "ltp": round(float(ltp), 2) if ltp is not None else None,
+                "change": round(float(chg), 2) if chg is not None else None,
+                "change_pct": round(float(chg_pct), 2) if chg_pct is not None else None,
+                "high": ohlc.get("high"),
+                "low": ohlc.get("low"),
+                "open": ohlc.get("open"),
+                "prev_close": prev_close,
+                "timestamp": ts_str,
+            })
+        _MARKET_OVERVIEW_CACHE["ts"] = now_ts
+        _MARKET_OVERVIEW_CACHE["data"] = out
+        return jsonify({"ok": True, "indices": out})
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(exc), "indices": []}), 500
+
+
 _LTP_CACHE = {}  # quote_key -> (timestamp, dict)
 
 @app.route("/api/spot_ltp", methods=["GET"])
@@ -1924,9 +1980,9 @@ def guardian_status_route():
             else:
                 q_syms = ["NSE:NIFTY 50"]
                 fut_sym = getattr(guardian_status_route, "_fut_sym", None)
-                if not fut_sym and hasattr(futures_engine, "find_nearest_future"):
+                if not fut_sym and hasattr(primary_client, "get_nfo_futures_instrument"):
                     try:
-                        fut_instr = futures_engine.find_nearest_future(primary_client, "NIFTY")
+                        fut_instr = primary_client.get_nfo_futures_instrument("NIFTY")
                         if fut_instr and fut_instr.get("tradingsymbol"):
                             fut_sym = f"{fut_instr.get('exchange', 'NFO')}:{fut_instr['tradingsymbol']}"
                             guardian_status_route._fut_sym = fut_sym
@@ -1939,7 +1995,7 @@ def guardian_status_route():
                     nifty_spot = float(q_res["NSE:NIFTY 50"]["last_price"])
                 if fut_sym and q_res.get(fut_sym, {}).get("last_price"):
                     nifty_fut = float(q_res[fut_sym]["last_price"])
-                guardian_status_route._nifty_cache = {"ts": now_ts, "spot": nifty_spot, "fut": nifty_fut}
+                guardian_status_route._nifty_cache = {"ts": now_ts, "spot": nifty_spot, "fut": nifty_fut, "fut_sym": fut_sym}
     except Exception:
         pass
 

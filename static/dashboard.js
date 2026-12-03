@@ -563,6 +563,7 @@ function renderOptionChain(chainData) {
   if ($('optKitePcr')) $('optKitePcr').textContent = (pcr != null && isFinite(pcr)) ? pcr.toFixed(2) : '—';
   if ($('optKiteMaxPain')) $('optKiteMaxPain').textContent = chainData.max_pain != null ? `₹${chainData.max_pain}` : '—';
   if ($('optKiteAtmIv')) $('optKiteAtmIv').textContent = chainData.atm_iv != null ? `${chainData.atm_iv}%` : '—';
+  if (typeof renderCircularRingsAndSummary === 'function') renderCircularRingsAndSummary(chainData);
   if ($('optKiteIvPct')) $('optKiteIvPct').textContent = chainData.iv_percentile != null ? `${chainData.iv_percentile}%` : '—';
 
   // Option Chain Table with Kite OI Bars, Greeks & Buy/Sell
@@ -3490,8 +3491,8 @@ function renderGuardianState(st) {
   if ($('gdHeroSpotLtp')) {
     if (st.nifty_spot != null && isFinite(Number(st.nifty_spot))) {
       $('gdHeroSpotLtp').textContent = `₹${Number(st.nifty_spot).toFixed(2)}`;
-    } else if ($('livePriceBox') && $('livePriceTicker') && ($('livePriceTicker').textContent || '').includes('NIFTY')) {
-      $('gdHeroSpotLtp').textContent = $('livePriceBox').textContent || '₹—';
+    } else if (st.nifty_fut != null && isFinite(Number(st.nifty_fut))) {
+      $('gdHeroSpotLtp').textContent = `₹${Number(st.nifty_fut).toFixed(2)}`;
     }
   }
   if ($('gdHeroSpotSub')) {
@@ -4851,4 +4852,184 @@ window.guardianExitBySide = async function(targetSide) {
     });
   }
   refreshGuardianStatus();
+};
+
+// ── Tradeai Pro: Density Mode (Compact / Comfortable / Expanded) ─────────────
+window.setDashboardDensity = function(mode) {
+  const m = ['compact', 'comfortable', 'expanded'].includes(mode) ? mode : 'compact';
+  document.documentElement.setAttribute('data-density', m);
+  try { localStorage.setItem('stockedge_density', m); } catch (e) {}
+  document.querySelectorAll('[data-density-id]').forEach(btn => {
+    btn.classList.toggle('active', btn.getAttribute('data-density-id') === m);
+  });
+};
+(function () {
+  let d = 'compact';
+  try { d = localStorage.getItem('stockedge_density') || 'compact'; } catch (e) {}
+  window.setDashboardDensity(d);
+})();
+
+// ── Tradeai Pro: Market Overview Index Strip ─────────────────────────────────
+window.loadMarketOverviewStrip = async function() {
+  const strip = $('marketOverviewStrip');
+  if (!strip) return;
+  try {
+    const res = await fetch('/api/market_overview').then(r => r.json());
+    if (!res.ok || !res.indices || !res.indices.length) return;
+    strip.innerHTML = res.indices.map(idx => {
+      const chg = idx.change;
+      const pct = idx.change_pct;
+      const isPos = chg != null && chg >= 0;
+      const col = chg == null ? '#94a3b8' : (isPos ? '#10b981' : '#ef4444');
+      const sign = isPos ? '+' : '';
+      const ltpTxt = idx.ltp != null ? Number(idx.ltp).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : 'N/A';
+      const chgTxt = (chg != null && pct != null) ? `${sign}${chg.toFixed(2)} (${sign}${pct.toFixed(2)}%)` : '—';
+      const clickable = idx.symbol !== 'INDIA VIX';
+      return `
+        <div class="mo-card" ${clickable ? `onclick="switchOptionChainInstrument('${idx.symbol}')"` : ''} title="${clickable ? 'Click to load ' + idx.label + ' Option Chain' : 'India VIX'}">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span style="font-size:10px;font-weight:800;letter-spacing:.04em;color:var(--th-muted);">${idx.label}</span>
+            <span style="font-size:9px;color:var(--th-muted);">${idx.timestamp || ''}</span>
+          </div>
+          <div style="font-size:15px;font-weight:800;color:var(--th-title);margin:2px 0;">${ltpTxt}</div>
+          <div style="font-size:11px;font-weight:700;color:${col};">${chgTxt}</div>
+          <div style="font-size:9px;color:var(--th-muted);margin-top:2px;">H: ${idx.high != null ? idx.high : 'N/A'} · L: ${idx.low != null ? idx.low : 'N/A'}</div>
+        </div>`;
+    }).join('');
+  } catch (e) {}
+};
+setTimeout(() => { if (typeof isLoggedIn !== 'undefined' && isLoggedIn) window.loadMarketOverviewStrip(); }, 1500);
+setInterval(() => { if (typeof isLoggedIn !== 'undefined' && isLoggedIn) window.loadMarketOverviewStrip(); }, 15000);
+
+// ── Tradeai Pro + Quantsapp Circular Analytics Rings & Summary ───────────────
+function _svgRing(pct, color) {
+  const r = 18;
+  const c = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(100, Number(pct) || 0));
+  const dash = (clamped / 100) * c;
+  return `<svg width="46" height="46" viewBox="0 0 46 46" style="flex-shrink:0;">
+    <circle cx="23" cy="23" r="${r}" fill="none" stroke="rgba(148,163,184,0.18)" stroke-width="4.5"></circle>
+    <circle cx="23" cy="23" r="${r}" fill="none" stroke="${color}" stroke-width="4.5" stroke-linecap="round"
+      stroke-dasharray="${dash.toFixed(1)} ${c.toFixed(1)}" transform="rotate(-90 23 23)"></circle>
+  </svg>`;
+}
+
+function renderCircularRingsAndSummary(cd) {
+  const ringsEl = $('optCircularRings');
+  const sumEl = $('optQuantsappSummary');
+  if (!cd) return;
+  if (ringsEl) {
+    const pcr = cd.pcr != null ? Number(cd.pcr) : null;
+    const pcrVol = cd.pcr_volume != null ? Number(cd.pcr_volume) : null;
+    const pcrPct = pcr != null ? Math.min(100, Math.max(10, pcr * 50)) : 0;
+    const pcrCol = pcr == null ? '#94a3b8' : (pcr >= 1.0 ? '#10b981' : '#ef4444');
+    const mp = cd.max_pain != null ? `₹${cd.max_pain}` : 'N/A';
+    const straddle = cd.net_premium != null ? `₹${Number(cd.net_premium).toFixed(1)}` : 'N/A';
+    const expMove = cd.expected_move_pct != null ? `±${cd.expected_move_pct}%` : '—';
+    const atmIv = cd.atm_iv != null ? `${cd.atm_iv}%` : 'N/A';
+    const ivPct = cd.iv_percentile != null ? Number(cd.iv_percentile) : 0;
+    const totCe = Number(cd.total_call_oi || 0);
+    const totPe = Number(cd.total_put_oi || 0);
+    const peShare = (totCe + totPe) > 0 ? Math.round((totPe / (totCe + totPe)) * 100) : 50;
+    const futStr = cd.futures_price != null ? `₹${Number(cd.futures_price).toFixed(2)}` : (cd.spot_price != null ? `₹${Number(cd.spot_price).toFixed(2)}` : 'N/A');
+
+    ringsEl.innerHTML = [
+      { title: 'PCR (OI)', val: pcr != null ? pcr.toFixed(2) : 'N/A', sub: `Vol PCR: ${pcrVol != null ? pcrVol.toFixed(2) : 'N/A'}`, pct: pcrPct, col: pcrCol },
+      { title: 'MAX PAIN', val: mp, sub: `Fut/Spot: ${futStr}`, pct: 72, col: '#8b5cf6' },
+      { title: 'ATM STRADDLE', val: straddle, sub: `Move: ${expMove}`, pct: Math.min(100, (cd.expected_move_pct || 2) * 15), col: '#f59e0b' },
+      { title: 'ATM IV', val: atmIv, sub: `IV Pct: ${cd.iv_percentile != null ? cd.iv_percentile + '%' : 'N/A'}`, pct: ivPct, col: '#3b82f6' },
+      { title: 'PUT vs CALL OI', val: `${peShare}% PE`, sub: `CE ${(totCe/1e5).toFixed(1)}L · PE ${(totPe/1e5).toFixed(1)}L`, pct: peShare, col: '#10b981' },
+    ].map(r => `
+      <div class="ring-card">
+        ${_svgRing(r.pct, r.col)}
+        <div style="min-width:0;">
+          <div style="font-size:10px;font-weight:800;color:var(--th-muted);letter-spacing:.04em;">${r.title}</div>
+          <div style="font-size:14px;font-weight:800;color:var(--th-title);">${r.val}</div>
+          <div style="font-size:10px;color:var(--th-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${r.sub}</div>
+        </div>
+      </div>`).join('');
+  }
+  if (sumEl) {
+    const refPx = cd.futures_price != null ? `future is at ₹${Number(cd.futures_price).toFixed(2)}` : `spot is at ₹${Number(cd.spot_price || 0).toFixed(2)}`;
+    const moveStr = cd.expected_move_pct != null ? ` (±${cd.expected_move_pct}% move priced in)` : '';
+    sumEl.textContent = `${cd.ticker} ${refPx}, ATM strike is ${cd.atm_strike}. ATM straddle costs ₹${cd.net_premium != null ? Number(cd.net_premium).toFixed(2) : 'N/A'}${moveStr} at ATM IV of ${cd.atm_iv != null ? cd.atm_iv + '%' : 'N/A'}. Highest Call OI: ${cd.resistance_strike || 'N/A'} · Highest Put OI: ${cd.support_strike || 'N/A'} · Max Pain: ${cd.max_pain || 'N/A'} · PCR (OI): ${cd.pcr != null ? Number(cd.pcr).toFixed(2) : 'N/A'}.`;
+  }
+}
+
+// ── Educational Strategy Payoff Simulator ────────────────────────────────────
+window.toggleStrategyPayoffCard = function() {
+  const card = $('strategyPayoffCard');
+  if (!card) return;
+  const hidden = card.classList.toggle('hidden');
+  if (!hidden) renderStrategyPayoff();
+};
+
+window.renderStrategyPayoff = function() {
+  const cd = window._lastOptionChainData || {};
+  const spot = Number(cd.spot_price || 25650);
+  const atm = Number(cd.atm_strike || Math.round(spot / 50) * 50);
+  const step = Number(cd.strike_interval || 50);
+  const ceP = Number(cd.ce_premium || 120);
+  const peP = Number(cd.pe_premium || 110);
+  const lot = Number(cd.lot_size || 65);
+  const strat = ($('payoffStrategySel') && $('payoffStrategySel').value) || 'long_straddle';
+
+  const xs = [];
+  for (let i = -8; i <= 8; i++) xs.push(atm + i * step);
+  const payoffs = xs.map(x => {
+    let pts = 0;
+    if (strat === 'long_straddle') {
+      pts = Math.max(x - atm, 0) + Math.max(atm - x, 0) - (ceP + peP);
+    } else if (strat === 'short_strangle') {
+      const kCall = atm + 2 * step;
+      const kPut = atm - 2 * step;
+      pts = (ceP * 0.45 + peP * 0.45) - Math.max(x - kCall, 0) - Math.max(kPut - x, 0);
+    } else if (strat === 'bull_call_spread') {
+      const kLong = atm;
+      const kShort = atm + 2 * step;
+      const debit = ceP * 0.45;
+      pts = Math.max(x - kLong, 0) - Math.max(x - kShort, 0) - debit;
+    } else if (strat === 'bear_put_spread') {
+      const kLong = atm;
+      const kShort = atm - 2 * step;
+      const debit = peP * 0.45;
+      pts = Math.max(kLong - x, 0) - Math.max(kShort - x, 0) - debit;
+    } else {
+      // Iron Condor
+      const kP1 = atm - 4 * step, kP2 = atm - 2 * step, kC1 = atm + 2 * step, kC2 = atm + 4 * step;
+      const credit = (ceP + peP) * 0.25;
+      pts = credit - (Math.max(kP2 - x, 0) - Math.max(kP1 - x, 0)) - (Math.max(x - kC1, 0) - Math.max(x - kC2, 0));
+    }
+    return { x, pnl: Math.round(pts * lot) };
+  });
+
+  const maxPnl = Math.max(...payoffs.map(p => p.pnl));
+  const minPnl = Math.min(...payoffs.map(p => p.pnl));
+  const metricsEl = $('payoffMetricsRow');
+  if (metricsEl) {
+    metricsEl.innerHTML = [
+      { lbl: 'Underlying / ATM', val: `${cd.ticker || 'NIFTY'} · ₹${atm}` },
+      { lbl: 'Max Simulated Profit', val: `₹${maxPnl.toLocaleString('en-IN')}`, col: '#10b981' },
+      { lbl: 'Max Simulated Loss', val: `₹${minPnl.toLocaleString('en-IN')}`, col: '#ef4444' },
+      { lbl: 'Lot Size Used', val: `${lot} qty (1 lot)` },
+    ].map(m => `<div class="opt-metric-chip"><span class="opt-chip-lbl">${m.lbl}</span><span class="opt-chip-val" style="${m.col ? 'color:' + m.col : ''}">${m.val}</span></div>`).join('');
+  }
+
+  const w = 640, h = 150, pad = 22;
+  const span = Math.max(1, maxPnl - minPnl);
+  const toX = (i) => pad + (i / (payoffs.length - 1)) * (w - 2 * pad);
+  const toY = (v) => h - pad - ((v - minPnl) / span) * (h - 2 * pad);
+  const zeroY = toY(Math.max(minPnl, Math.min(maxPnl, 0)));
+  const ptsStr = payoffs.map((p, i) => `${toX(i).toFixed(1)},${toY(p.pnl).toFixed(1)}`).join(' ');
+  const svgEl = $('payoffSvgWrap');
+  if (svgEl) {
+    svgEl.innerHTML = `<svg viewBox="0 0 ${w} ${h}" style="width:100%;max-width:720px;height:150px;background:rgba(15,23,42,0.45);border-radius:8px;border:1px solid var(--th-border);">
+      <line x1="${pad}" y1="${zeroY.toFixed(1)}" x2="${w - pad}" y2="${zeroY.toFixed(1)}" stroke="rgba(148,163,184,0.35)" stroke-dasharray="4 4"/>
+      <polyline fill="none" stroke="#3b82f6" stroke-width="2.5" points="${ptsStr}"/>
+      ${payoffs.map((p, i) => `<circle cx="${toX(i).toFixed(1)}" cy="${toY(p.pnl).toFixed(1)}" r="2.8" fill="${p.pnl >= 0 ? '#10b981' : '#ef4444'}"/>`).join('')}
+      <text x="${pad}" y="14" fill="#94a3b8" font-size="10">Strike ${xs[0]}</text>
+      <text x="${w / 2 - 24}" y="14" fill="#f59e0b" font-size="10">ATM ${atm}</text>
+      <text x="${w - pad - 58}" y="14" fill="#94a3b8" font-size="10">Strike ${xs[xs.length - 1]}</text>
+    </svg>`;
+  }
 };

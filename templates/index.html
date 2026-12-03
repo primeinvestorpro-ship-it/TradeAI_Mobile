@@ -97,8 +97,18 @@
                   <span class="theme-name">Day Light</span>
                 </button>
               </div>
+              <div class="profile-theme-label">Density</div>
+              <div style="display:flex;gap:4px;margin-bottom:10px;">
+                <button type="button" class="theme-swatch-btn active" data-density-id="compact" onclick="setDashboardDensity('compact')" style="flex:1;justify-content:center;font-size:10px;padding:4px;">Compact</button>
+                <button type="button" class="theme-swatch-btn" data-density-id="comfortable" onclick="setDashboardDensity('comfortable')" style="flex:1;justify-content:center;font-size:10px;padding:4px;">Comfy</button>
+                <button type="button" class="theme-swatch-btn" data-density-id="expanded" onclick="setDashboardDensity('expanded')" style="flex:1;justify-content:center;font-size:10px;padding:4px;">Expanded</button>
+              </div>
               <div class="profile-theme-label">Market Themes</div>
               <div class="theme-grid">
+                <button type="button" class="theme-swatch-btn" data-theme-id="tradeai-pro" onclick="setDashboardTheme('tradeai-pro')">
+                  <span class="theme-dot" style="background:linear-gradient(135deg,#3b82f6,#8b5cf6);"></span>
+                  <span class="theme-name">Tradeai Pro</span>
+                </button>
                 <button type="button" class="theme-swatch-btn" data-theme-id="violet" onclick="setDashboardTheme('violet')">
                   <span class="theme-dot" style="background:linear-gradient(135deg,#8b5cf6,#facc15);"></span>
                   <span class="theme-name">Violet Night</span>
@@ -287,6 +297,9 @@
           <div class="spinner"></div>
         </div>
       </div>
+
+      <!-- Compact Market Overview Index Strip (Tradeai Pro) -->
+      <section id="marketOverviewStrip" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;margin-bottom:12px;"></section>
 
       <!-- ─── Live Kite Positions & MTM Risk Guardian Card ─── -->
       <section id="positionGuardianCard" class="card gd-card" style="margin-bottom:14px;">
@@ -604,6 +617,10 @@
           </div>
         </div>
 
+        <!-- Circular Analytics Rings (Tradeai Pro + Quantsapp) -->
+        <div id="optCircularRings" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px;margin-top:10px;"></div>
+        <div id="optQuantsappSummary" class="muted" style="margin-top:8px;padding:8px 10px;border-radius:8px;border:1px solid var(--th-border);font-size:11px;line-height:1.45;">—</div>
+
         <!-- Derivative Metrics Chips -->
         <div class="opt-metrics-grid mt-12">
           <div class="opt-metric-chip">
@@ -716,8 +733,32 @@
             <div><span class="muted">Max Pain:</span> <strong id="optKiteMaxPain" style="color:#f59e0b;">—</strong></div>
             <div><span class="muted">ATM IV:</span> <strong id="optKiteAtmIv" style="color:#38bdf8;">—</strong></div>
             <div><span class="muted">IV Percentile:</span> <strong id="optKiteIvPct" style="color:#a78bfa;">—</strong></div>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="toggleStrategyPayoffCard()" style="font-size:11px;padding:3px 9px;">📐 Strategy Payoff Simulator</button>
           </div>
         </div>
+      </section>
+
+      <!-- Educational Strategy Payoff Simulator (Tradeai Pro) -->
+      <section id="strategyPayoffCard" class="card hidden" style="margin-bottom:14px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+          <div>
+            <h3 class="card-title" style="margin:0;">📐 Strategy Payoff Simulator <span class="badge badge-neutral" style="font-size:10px;">SIMULATED · EDUCATIONAL</span></h3>
+            <p class="muted small" style="margin:2px 0 0;">Expiry payoff, breakevens, max profit &amp; max loss (no live orders placed).</p>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <select id="payoffStrategySel" onchange="renderStrategyPayoff()" style="padding:4px 8px;border-radius:6px;border:1px solid var(--th-border);background:var(--th-card-bg);color:var(--th-text);font-size:12px;font-weight:700;">
+              <option value="long_straddle">Long Straddle (ATM)</option>
+              <option value="short_strangle">Short Strangle</option>
+              <option value="bull_call_spread">Bull Call Spread</option>
+              <option value="bear_put_spread">Bear Put Spread</option>
+              <option value="iron_condor">Iron Condor</option>
+            </select>
+            <button type="button" class="btn btn-sm btn-secondary" onclick="toggleStrategyPayoffCard()">✕ Close</button>
+          </div>
+        </div>
+        <div id="payoffMetricsRow" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px;"></div>
+        <div id="payoffSvgWrap" style="width:100%;overflow-x:auto;"></div>
+      </section>
 
         <!-- Manual Option Order Confirmation Modal -->
         <div id="manualOptModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:9999;align-items:center;justify-content:center;">
@@ -1897,6 +1938,6 @@
     </div>
   </div>
 
-  <script src="/static/dashboard.js?v=6.5"></script>
+  <script src="/static/dashboard.js?v=6.6"></script>
 </body>
 </html>

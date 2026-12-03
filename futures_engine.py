@@ -990,6 +990,24 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
         pcr=oi_result.get("pcr"),
     )
 
+    total_call_vol = sum(strike_vol_data[s].get("CE", 0) for s in target_strikes)
+    total_put_vol = sum(strike_vol_data[s].get("PE", 0) for s in target_strikes)
+    pcr_volume = round(total_put_vol / total_call_vol, 2) if total_call_vol > 0 else None
+    net_prem = premium_result.get("net_premium")
+    expected_move_pct = round((float(net_prem) / float(spot_price)) * 100.0, 2) if (net_prem and spot_price) else None
+
+    futures_price = None
+    try:
+        if hasattr(kite_client, "get_nfo_futures_instrument"):
+            fut_instr = kite_client.get_nfo_futures_instrument(deriv_name, exchange=deriv_exch)
+            if fut_instr and fut_instr.get("tradingsymbol"):
+                fq_key = f"{deriv_exch}:{fut_instr['tradingsymbol']}"
+                fq = (kite_client.get_quote([fq_key]) or {}).get(fq_key) or {}
+                if fq.get("last_price") is not None:
+                    futures_price = round(float(fq["last_price"]), 2)
+    except Exception:
+        futures_price = None
+
     return {
         "ticker": ticker.upper(),
         "exchange": deriv_exch,
@@ -1006,7 +1024,12 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
         "atm_iv": atm_iv,
         "iv_percentile": iv_percentile,
         "spot_price": spot_price,
+        "futures_price": futures_price,
         "pcr": oi_result["pcr"],
+        "pcr_volume": pcr_volume,
+        "total_call_vol": total_call_vol,
+        "total_put_vol": total_put_vol,
+        "expected_move_pct": expected_move_pct,
         "weighted_pcr": oi_result["weighted_pcr"],
         "oi_bias": oi_result["oi_bias"],
         "total_call_oi": oi_result["total_call_oi"],
