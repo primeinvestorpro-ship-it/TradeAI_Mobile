@@ -4037,7 +4037,8 @@ window.toggleStrategyPanel = function(cardId, btnId, baseLabel) {
 window.renderMarketRegimeBanner = function(regime, ticker) {
   const banner = $('marketRegimeBanner');
   if (!banner) return;
-  if (!regime || (!regime.is_expiry_day && !regime.is_high_volatility && !regime.is_range_bound)) {
+  // Visible ONLY when High Volatility or Range-Bound / Choppy triggers
+  if (!regime || (!regime.is_high_volatility && !regime.is_range_bound)) {
     banner.classList.add('hidden');
     return;
   }
@@ -4049,9 +4050,9 @@ window.renderMarketRegimeBanner = function(regime, ticker) {
   const badgesEl = $('regimeBadges');
   if (badgesEl) {
     const pills = [];
-    if (regime.is_expiry_day) pills.push(`<span class="badge" style="background:#f59e0b;color:#111827;font-weight:800;">⚡ ${ticker} EXPIRY DAY</span>`);
     if (regime.is_high_volatility) pills.push(`<span class="badge" style="background:#f43f5e;color:#ffffff;font-weight:800;">🌪️ HIGH VOLATILITY</span>`);
     if (regime.is_range_bound) pills.push(`<span class="badge" style="background:#8b5cf6;color:#ffffff;font-weight:800;">↔️ RANGE-BOUND / CHOPPY</span>`);
+    if (regime.is_expiry_day) pills.push(`<span class="badge" style="background:#f59e0b;color:#111827;font-weight:800;">⚡ ${ticker} EXPIRY DAY</span>`);
     badgesEl.innerHTML = pills.join('');
   }
   const msgEl = $('regimeMessages');
@@ -4459,6 +4460,7 @@ function renderAtmEdgeCard(e) {
     $('atmEdgeOneLiner').textContent = e.one_liner;
     $('atmEdgeOneLiner').style.borderColor = dec.buy_today ? '#10b981' : '#f43f5e';
   }
+  if (dec.buy_today) triggerAtmEdgePopup(e);
   const fRow = $('atmEdgeFiltersRow');
   if (fRow && e.filters) {
     const labels = [
@@ -4524,3 +4526,54 @@ function renderAtmEdgeCard(e) {
       </div>`;
   }
 }
+
+let _lastAtmEdgeAckKey = '';
+window.triggerAtmEdgePopup = function(e) {
+  if (!e || !e.decision || !e.decision.buy_today) return;
+  const key = `${e.decision.choice}|${e.atm_strike}|${e.filters_passed}`;
+  if (_lastAtmEdgeAckKey === key) return;
+  const modal = $('atmEdgePopup');
+  if (!modal) return;
+  modal.dataset.edgeKey = key;
+  if ($('atmPopupTitle')) $('atmPopupTitle').textContent = `⚡ ${e.decision.choice} — ${e.decision.strike}`;
+  if ($('atmPopupSub')) $('atmPopupSub').textContent = `Filters Passed: ${e.filters_passed}/5 · Call ${e.edge_scores?.call} | Put ${e.edge_scores?.put} | Straddle ${e.edge_scores?.straddle}`;
+  if ($('atmPopupBody')) {
+    $('atmPopupBody').innerHTML = `
+      <div><strong>${e.one_liner}</strong></div>
+      <div style="margin-top:6px;">Entry Window: <strong>${e.decision.entry_window}</strong> · Size: <strong>${e.decision.size_rule}</strong></div>
+      <div>${e.decision.stop_rule}</div>`;
+  }
+  modal.classList.remove('hidden');
+  if (typeof pushBellNotification === 'function') {
+    pushBellNotification(`⚡ ATM Edge Met: ${e.decision.choice}`, `${e.decision.strike} · ${e.one_liner}`, 'success');
+  }
+};
+
+window.dismissAtmEdgePopup = function() {
+  const modal = $('atmEdgePopup');
+  if (!modal) return;
+  _lastAtmEdgeAckKey = modal.dataset.edgeKey || _lastAtmEdgeAckKey;
+  modal.classList.add('hidden');
+};
+
+if (typeof socket !== 'undefined' && socket) {
+  socket.on('atm_edge_trigger', (report) => {
+    renderAtmEdgeCard(report);
+    triggerAtmEdgePopup(report);
+  });
+}
+
+// Background ATM Edge check every 60s during market hours
+setInterval(() => {
+  if (typeof isMarketOpenIST === 'function' && isMarketOpenIST()) {
+    fetch('/api/atm_edge?ticker=NIFTY')
+      .then(r => r.json())
+      .then(d => {
+        if (d.ok && d.edge) {
+          if (!$('atmEdgeCard')?.classList.contains('hidden')) renderAtmEdgeCard(d.edge);
+          if (d.edge.decision?.buy_today) triggerAtmEdgePopup(d.edge);
+        }
+      })
+      .catch(() => {});
+  }
+}, 60000);

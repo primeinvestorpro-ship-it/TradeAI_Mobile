@@ -978,6 +978,18 @@ def atm_edge_route():
             lot_size=int(oc.get("lot_size") or 65),
             candles_5m=candles_5m,
         )
+        if report.get("decision", {}).get("buy_today"):
+            try:
+                socketio.emit("atm_edge_trigger", report)
+                d = report["decision"]
+                WHATSAPP_NOTIFIER.enqueue(
+                    "scanner_signal",
+                    f"⚡ *NIFTY ATM Edge Met: {d['choice']}*\nStrike: {d['strike']}\n{report['one_liner']}",
+                    dedup_key=f"atm_edge:{d['choice']}:{report['atm_strike']}",
+                    cooldown_sec=300.0,
+                )
+            except Exception:
+                pass
         return jsonify({"ok": True, "edge": report})
     except Exception as exc:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(exc)}), 500

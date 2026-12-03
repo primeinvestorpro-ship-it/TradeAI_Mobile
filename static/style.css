@@ -2572,3 +2572,59 @@ tbody tr:hover {
   border: 1px solid var(--th-border) !important;
   animation: none !important;
 }
+
+/* ── Guardian Institutional UI Polish ─────────────────────────────────────── */
+.gd-card {
+  border-left: 4px solid var(--th-accent) !important;
+}
+
+.gd-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--th-border);
+}
+
+.gd-stats-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.gd-stat-tile {
+  background: var(--th-surface);
+  border: 1px solid var(--th-border);
+  border-radius: 10px;
+  padding: 6px 12px;
+  min-width: 108px;
+  text-align: right;
+}
+
+.gd-stat-lbl {
+  font-size: 9px;
+  font-weight: 800;
+  color: var(--th-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.gd-stat-val {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--th-title);
+}
+
+.gd-accounts-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--th-border);
+  font-size: 12px;
+}
