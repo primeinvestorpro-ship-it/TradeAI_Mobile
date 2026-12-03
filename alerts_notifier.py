@@ -17,10 +17,10 @@ import requests
 
 DEFAULT_WHATSAPP_CONFIG: Dict[str, Any] = {
     "enabled": False,
-    "provider": "callmebot",  # "callmebot" | "meta_cloud"
-    "phone": "",
-    "api_key": "",
-    "phone_number_id": "",
+    "provider": "telegram",  # "telegram" | "callmebot" | "meta_cloud"
+    "phone": "",             # WhatsApp number or Telegram Chat ID
+    "api_key": "",           # Telegram Bot Token, CallMeBot apikey, or Meta Bearer Token
+    "phone_number_id": "",   # Meta Cloud API only
     "events": {
         "scanner_signal": True,
         "order_placed": True,
@@ -94,13 +94,74 @@ class WhatsAppNotifier:
             },
         }
 
-    def send_sync(self, text: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Sends a WhatsApp message synchronously; used by test button & worker."""
-        cfg = cfg or self.get_config()
-        phone = "".join(ch for ch in str(cfg.get("phone") or "") if ch.isdigit())
-        api_key = str(cfg.get("api_key") or "").strip()
-        provider = str(cfg.get("provider") or "callmebot").strip().lower()
+    def detect_telegram_chat_id(self, bot_token: str) -> Dict[str, Any]:
+        """Calls Telegram getUpdates to auto-detect the latest private chat_id."""
+        tok = str(bot_token or "").strip()
+        if not tok:
+            return {"ok": False, "error": "Telegram Bot Token is required."}
+        try:
+            resp = requests.get(f"https://api.telegram.org/bot{tok}/getUpdates", params={"limit": 20}, timeout=10)
+            data = resp.json()
+            if not data.get("ok"):
+                return {"ok": False, "error": data.get("description") or f"HTTP {resp.status_code}"}
+            updates = data.get("result") or []
+            for upd in reversed(updates):
+                msg = upd.get("message") or upd.get("edited_message") or {}
+                chat = msg.get("chat") or {}
+                if chat.get("id") is not None:
+                    cid = str(chat["id"])
+                    uname = chat.get("username") or chat.get("first_name") or "User"
+                    return {"ok": True, "chat_id": cid, "user": uname}
+            return {"ok": False, "error": "No messages found yet. Open your bot in Telegram and send /start or Hi first."}
+        except Exception as exc:  # noqa: BLE001
+            return {"ok": False, "error": str(exc)}
 
+    def send_sync(self, text: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Sends an alert message synchronously via Telegram, CallMeBot, or Meta Cloud API."""
+        cfg = cfg or self.get_config()
+        provider = str(cfg.get("provider") or "telegram").strip().lower()
+        api_key = str(cfg.get("api_key") or "").strip()
+        raw_target = str(cfg.get("phone") or "").strip()
+
+        if provider == "telegram":
+            if not api_key:
+                return {"ok": False, "error": "Telegram Bot Token is required."}
+            chat_id = raw_target
+            if not chat_id:
+                det = self.detect_telegram_chat_id(api_key)
+                if not det.get("ok"):
+                    return det
+                chat_id = det["chat_id"]
+                # Persist detected chat_id
+                try:
+                    self.update_config({"phone": chat_id, "api_key": api_key, "provider": "telegram"})
+                except Exception:
+                    pass
+            try:
+                resp = requests.post(
+                    f"https://api.telegram.org/bot{api_key}/sendMessage",
+                    json={"chat_id": chat_id, "text": text[:4096], "parse_mode": "Markdown"},
+                    timeout=10,
+                )
+                if resp.status_code >= 400:
+                    # Retry without Markdown parse_mode in case of special characters
+                    resp = requests.post(
+                        f"https://api.telegram.org/bot{api_key}/sendMessage",
+                        json={"chat_id": chat_id, "text": text[:4096]},
+                        timeout=10,
+                    )
+                if resp.status_code >= 400:
+                    err = f"HTTP {resp.status_code}: {resp.text[:200]}"
+                    self._last_error = err
+                    return {"ok": False, "error": err}
+                self._last_error = None
+                self._sent_count += 1
+                return {"ok": True, "provider": "telegram", "chat_id": chat_id}
+            except Exception as exc:  # noqa: BLE001
+                self._last_error = str(exc)
+                return {"ok": False, "error": str(exc)}
+
+        phone = "".join(ch for ch in raw_target if ch.isdigit())
         if not phone or not api_key:
             return {"ok": False, "error": "Phone number and API Key/Token are required."}
 

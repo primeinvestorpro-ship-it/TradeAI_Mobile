@@ -1998,9 +1998,74 @@ def whatsapp_test_route():
         cfg["provider"] = incoming["provider"]
     if incoming.get("phone_number_id"):
         cfg["phone_number_id"] = incoming["phone_number_id"]
-    msg = f"✅ TradeAI WhatsApp Alert Connected! ({datetime.datetime.now().strftime('%H:%M:%S')})"
+    msg = f"✅ TradeAI Alert Connected! ({datetime.datetime.now().strftime('%H:%M:%S')})"
     res = WHATSAPP_NOTIFIER.send_sync(msg, cfg=cfg)
     return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route("/api/alerts/telegram/detect", methods=["POST"])
+def telegram_detect_route():
+    incoming = request.get_json(force=True, silent=True) or {}
+    tok = (incoming.get("api_key") or WHATSAPP_NOTIFIER.get_config().get("api_key") or "").strip()
+    res = WHATSAPP_NOTIFIER.detect_telegram_chat_id(tok)
+    if res.get("ok"):
+        WHATSAPP_NOTIFIER.update_config({"provider": "telegram", "phone": res["chat_id"], "api_key": tok})
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+def _start_telegram_command_poller():
+    """Lightweight background poller answering /status, /pnl, /positions, /funds from the linked chat_id."""
+    def _worker():
+        offset = 0
+        while True:
+            try:
+                cfg = WHATSAPP_NOTIFIER.get_config()
+                if cfg.get("enabled") and cfg.get("provider") == "telegram" and cfg.get("api_key") and cfg.get("phone"):
+                    tok = cfg["api_key"]
+                    linked_cid = str(cfg["phone"])
+                    resp = alerts_notifier.requests.get(
+                        f"https://api.telegram.org/bot{tok}/getUpdates",
+                        params={"offset": offset, "timeout": 15, "limit": 10},
+                        timeout=20,
+                    )
+                    data = resp.json() if resp.status_code == 200 else {}
+                    for upd in data.get("result") or []:
+                        offset = max(offset, int(upd.get("update_id", 0)) + 1)
+                        msg = upd.get("message") or {}
+                        cid = str((msg.get("chat") or {}).get("id") or "")
+                        txt = str(msg.get("text") or "").strip().lower()
+                        if cid != linked_cid or not txt.startswith("/"):
+                            continue
+                        cmd = txt.split()[0]
+                        if cmd in ("/start", "/help", "/menu"):
+                            reply = "🤖 *TradeAI Bot Ready*\nCommands:\n/pnl — Today's P&L\n/positions — Open positions\n/funds — Available funds\n/status — Account status"
+                        elif cmd in ("/pnl", "/positions", "/funds", "/status"):
+                            lines = ["📊 *TradeAI Live Status*"]
+                            for acc in account_manager.load_accounts(load_settings):
+                                aid = acc.get("id", "primary")
+                                c, g = _get_guardian_for_account(aid)
+                                if not g:
+                                    lines.append(f"• {acc.get('label', aid)}: Not logged in")
+                                    continue
+                                st = g.get_state()
+                                funds = _get_account_available_funds(c, aid)
+                                uname = getattr(c, "_user_name", aid)
+                                lines.append(
+                                    f"• *{uname}*: Open MTM ₹{st.get('current_mtm', 0):+,.0f} | Day P&L ₹{st.get('day_total_pnl', 0):+,.0f} | Open: {st.get('open_count', 0)}"
+                                    + (f" | Funds: ₹{funds:,.0f}" if funds is not None else "")
+                                )
+                                if cmd == "/positions":
+                                    for p in st.get("positions", []):
+                                        lines.append(f"   ↳ {p.get('tradingsymbol')} ({p.get('quantity')}) LTP ₹{p.get('last_price')} | P&L ₹{p.get('pnl'):+,.0f}")
+                            reply = "\n".join(lines)
+                        else:
+                            reply = "Unknown command. Send /help for commands."
+                        WHATSAPP_NOTIFIER.send_sync(reply, cfg=cfg)
+                else:
+                    time.sleep(5)
+            except Exception:
+                time.sleep(5)
+    threading.Thread(target=_worker, name="TelegramCmdBot", daemon=True).start()
 
 
 @app.route("/api/chartink/strategies", methods=["GET", "POST"])
@@ -2254,6 +2319,7 @@ if __name__ == "__main__":
     _try_restore_session()
     _start_port_5000_bridge()
     _start_eod_journal_scheduler()
+    _start_telegram_command_poller()
     host = os.environ.get("HOST", "0.0.0.0")
     local_url = f"http://127.0.0.1:{PORT}"
     threading.Timer(1.2, lambda: webbrowser.open(local_url)).start()

@@ -441,3 +441,41 @@ def test_whatsapp_notifier_dedup_and_chartink_parser():
     assert parsed[1]["symbol"] == "INFY"
     assert chartink_handler.check_and_mark_cooldown("s1", "RELIANCE", cooldown_sec=60) is True
     assert chartink_handler.check_and_mark_cooldown("s1", "RELIANCE", cooldown_sec=60) is False
+
+
+def test_telegram_detect_and_send(monkeypatch):
+    import alerts_notifier
+
+    class _Resp:
+        def __init__(self, status_code, payload):
+            self.status_code = status_code
+            self._payload = payload
+            self.text = str(payload)
+        def json(self):
+            return self._payload
+
+    monkeypatch.setattr(
+        alerts_notifier.requests,
+        "get",
+        lambda url, params=None, timeout=10: _Resp(200, {"ok": True, "result": [{"message": {"chat": {"id": 99887766, "first_name": "Ramesh"}}}]}),
+    )
+    monkeypatch.setattr(
+        alerts_notifier.requests,
+        "post",
+        lambda url, json=None, timeout=10: _Resp(200, {"ok": True}),
+    )
+
+    store = {}
+    notifier = alerts_notifier.WhatsAppNotifier(
+        settings_loader=lambda: store,
+        settings_saver=lambda s: store.update(s),
+        log=lambda m: None,
+    )
+    det = notifier.detect_telegram_chat_id("123:BOTTOKEN")
+    assert det["ok"] is True
+    assert det["chat_id"] == "99887766"
+
+    res = notifier.send_sync("Test", cfg={"provider": "telegram", "api_key": "123:BOTTOKEN", "phone": ""})
+    assert res["ok"] is True
+    assert res["chat_id"] == "99887766"
+    assert notifier.get_config()["phone"] == "99887766"

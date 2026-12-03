@@ -532,7 +532,7 @@
           <button id="btnToggleStrategyF" type="button" class="view-btn" onclick="toggleStrategyPanel('sustainedBreakoutCard','btnToggleStrategyF','⚡ Strategy F')">⚡ Strategy F: Show</button>
           <button id="btnToggleStrategyG" type="button" class="view-btn" onclick="toggleStrategyPanel('gtiTraderCard','btnToggleStrategyG','👑 Strategy G: GTI')">👑 Strategy G: GTI: Show</button>
           <button id="btnOpenJournal" type="button" class="view-btn" onclick="openJournalModal()" style="border-color:rgba(139,92,246,0.45);">📓 Journal &amp; P&amp;L</button>
-          <button id="btnOpenWhatsApp" type="button" class="view-btn" onclick="openWhatsAppModal()" style="border-color:rgba(16,185,129,0.45);">📲 WhatsApp</button>
+          <button id="btnOpenWhatsApp" type="button" class="view-btn" onclick="openWhatsAppModal()" style="border-color:rgba(16,185,129,0.45);">📲 Alerts (TG/WA)</button>
           <button id="btnOpenChartink" type="button" class="view-btn" onclick="openChartinkModal()" style="border-color:rgba(56,189,248,0.45);">📡 Chartink</button>
         </span>
       </div>
@@ -1700,39 +1700,46 @@
     </div>
   </div>
 
-  <!-- WhatsApp Alerts Modal -->
+  <!-- Telegram & WhatsApp Alerts Modal -->
   <div id="whatsappModal" class="modal-overlay hidden" style="position:fixed;inset:0;background:rgba(5,3,12,0.8);z-index:1330;display:flex;align-items:center;justify-content:center;padding:16px;">
-    <div class="modal-card" style="width:min(540px,95vw);border-radius:14px;padding:18px;border:1px solid var(--th-border);display:flex;flex-direction:column;gap:10px;">
+    <div class="modal-card" style="width:min(560px,95vw);border-radius:14px;padding:18px;border:1px solid var(--th-border);display:flex;flex-direction:column;gap:10px;">
       <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--th-border);padding-bottom:8px;">
-        <h3 style="margin:0;font-size:15px;font-weight:800;">📲 WhatsApp Popup &amp; Risk Alerts</h3>
+        <h3 style="margin:0;font-size:15px;font-weight:800;">📲 Telegram &amp; WhatsApp Popup Alerts</h3>
         <button type="button" class="btn btn-sm btn-secondary" onclick="closeWhatsAppModal()">✕ Close</button>
       </div>
       <label style="display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;">
-        <input type="checkbox" id="waEnabled" /> Enable WhatsApp Alerts
+        <input type="checkbox" id="waEnabled" /> Enable Instant Alerts
       </label>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;font-size:12px;">
         <div>
           <label class="muted" style="font-size:10px;font-weight:700;">PROVIDER</label>
           <select id="waProvider" onchange="toggleWaProviderFields()" style="width:100%;padding:6px;border-radius:6px;margin-top:3px;">
-            <option value="callmebot">CallMeBot (Free / 2-Min Setup)</option>
-            <option value="meta_cloud">Meta WhatsApp Cloud API</option>
+            <option value="telegram">Telegram Bot (Recommended · Instant)</option>
+            <option value="callmebot">WhatsApp · CallMeBot</option>
+            <option value="meta_cloud">WhatsApp · Meta Cloud API</option>
           </select>
         </div>
         <div>
-          <label class="muted" style="font-size:10px;font-weight:700;">WHATSAPP NUMBER (WITH 91)</label>
-          <input id="waPhone" type="text" placeholder="919876543210" style="width:100%;padding:6px;border-radius:6px;margin-top:3px;" />
+          <label id="waPhoneLabel" class="muted" style="font-size:10px;font-weight:700;">TELEGRAM CHAT ID (AUTO-DETECT)</label>
+          <div style="display:flex;gap:4px;margin-top:3px;">
+            <input id="waPhone" type="text" placeholder="Leave blank & click Detect" style="flex:1;padding:6px;border-radius:6px;" />
+            <button id="btnDetectTgChat" type="button" class="btn btn-sm btn-secondary" onclick="detectTelegramChatId()" title="Auto-detect Chat ID after sending /start to your bot">🔍</button>
+          </div>
         </div>
       </div>
       <div>
-        <label class="muted" style="font-size:10px;font-weight:700;">API KEY / BEARER TOKEN</label>
-        <input id="waApiKey" type="password" placeholder="Paste CallMeBot apikey or Meta token" style="width:100%;padding:6px;border-radius:6px;margin-top:3px;" />
+        <label id="waKeyLabel" class="muted" style="font-size:10px;font-weight:700;">TELEGRAM BOT TOKEN</label>
+        <input id="waApiKey" type="password" placeholder="Paste BotFather token (e.g. 123456:ABC-DEF...)" style="width:100%;padding:6px;border-radius:6px;margin-top:3px;" />
       </div>
       <div id="waPhoneIdWrap" class="hidden">
         <label class="muted" style="font-size:10px;font-weight:700;">META PHONE NUMBER ID</label>
         <input id="waPhoneNumberId" type="text" placeholder="Meta Phone Number ID" style="width:100%;padding:6px;border-radius:6px;margin-top:3px;" />
       </div>
-      <div id="waCallMeBotHint" style="font-size:11px;padding:8px;border-radius:8px;background:var(--th-surface);border:1px solid var(--th-border);color:var(--th-muted);">
-        <strong>CallMeBot 2-Min Setup:</strong> Save <code>+34 644 71 81 99</code> in WhatsApp, send <code>I allow callmebot to send me messages</code>, and paste the apikey you receive.
+      <div id="waTelegramHint" style="font-size:11px;padding:8px;border-radius:8px;background:var(--th-surface);border:1px solid var(--th-border);color:var(--th-muted);">
+        <strong>Telegram Quick Setup:</strong> Paste your BotFather token above, open your bot in Telegram and tap <strong>Start</strong> (or send <code>Hi</code>), then click <strong>🧪 Send Test</strong> (Chat ID is auto-detected!). Also supports <code>/pnl</code>, <code>/positions</code>, <code>/funds</code> commands.
+      </div>
+      <div id="waCallMeBotHint" class="hidden" style="font-size:11px;padding:8px;border-radius:8px;background:var(--th-surface);border:1px solid var(--th-border);color:var(--th-muted);">
+        <strong>CallMeBot Setup:</strong> Save <code>+34 644 71 81 99</code> in WhatsApp, send <code>I allow callmebot to send me messages</code>, and paste the apikey you receive.
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:12px;font-size:12px;">
         <label><input type="checkbox" id="waEvScanner" checked /> Scanner Popups</label>
@@ -1809,6 +1816,6 @@
     </div>
   </div>
 
-  <script src="/static/dashboard.js?v=5.7"></script>
+  <script src="/static/dashboard.js?v=5.8"></script>
 </body>
 </html>

@@ -4204,9 +4204,28 @@ window.closeWhatsAppModal = function() {
 };
 
 window.toggleWaProviderFields = function() {
-  const p = $('waProvider') ? $('waProvider').value : 'callmebot';
+  const p = $('waProvider') ? $('waProvider').value : 'telegram';
   if ($('waPhoneIdWrap')) $('waPhoneIdWrap').classList.toggle('hidden', p !== 'meta_cloud');
   if ($('waCallMeBotHint')) $('waCallMeBotHint').classList.toggle('hidden', p !== 'callmebot');
+  if ($('waTelegramHint')) $('waTelegramHint').classList.toggle('hidden', p !== 'telegram');
+  if ($('btnDetectTgChat')) $('btnDetectTgChat').classList.toggle('hidden', p !== 'telegram');
+  if ($('waPhoneLabel')) $('waPhoneLabel').textContent = p === 'telegram' ? 'TELEGRAM CHAT ID (AUTO-DETECT)' : 'WHATSAPP NUMBER (WITH 91)';
+  if ($('waKeyLabel')) $('waKeyLabel').textContent = p === 'telegram' ? 'TELEGRAM BOT TOKEN' : 'API KEY / BEARER TOKEN';
+  if ($('waPhone')) $('waPhone').placeholder = p === 'telegram' ? 'Leave blank & click Send Test' : '919876543210';
+};
+
+window.detectTelegramChatId = async function() {
+  const tok = $('waApiKey') ? $('waApiKey').value.trim() : '';
+  if ($('waStatusMsg')) $('waStatusMsg').textContent = 'Detecting Telegram Chat ID...';
+  const res = await fetch('/api/alerts/telegram/detect', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ api_key: tok }),
+  }).then(r => r.json());
+  if (res.ok && res.chat_id) {
+    if ($('waPhone')) $('waPhone').value = res.chat_id;
+    if ($('waStatusMsg')) $('waStatusMsg').textContent = `✅ Detected Chat ID ${res.chat_id} (${res.user})`;
+  } else {
+    if ($('waStatusMsg')) $('waStatusMsg').textContent = `❌ ${res.error || 'Could not detect'}`;
+  }
 };
 
 window.saveWhatsAppConfig = async function() {
@@ -4240,7 +4259,10 @@ window.testWhatsAppAlert = async function() {
   const res = await fetch('/api/alerts/whatsapp/test', {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
   }).then(r => r.json());
-  if ($('waStatusMsg')) $('waStatusMsg').textContent = res.ok ? '✅ Test message sent to WhatsApp!' : `❌ ${res.error || 'Failed'}`;
+  if (res.ok && res.chat_id && $('waPhone') && !$('waPhone').value.trim()) {
+    $('waPhone').value = res.chat_id;
+  }
+  if ($('waStatusMsg')) $('waStatusMsg').textContent = res.ok ? '✅ Test message sent! Check your Telegram/WhatsApp.' : `❌ ${res.error || 'Failed'}`;
 };
 
 let _activeChartinkStratId = 'chartink_default';
