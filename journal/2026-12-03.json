@@ -1,0 +1,125 @@
+{
+  "date": "2026-12-03",
+  "updated_at": "2026-12-03 15:35:42",
+  "combined_pnl": 19142.5,
+  "total_trades": 2,
+  "overall_win_rate": 100.0,
+  "accounts": [
+    {
+      "account_id": "primary",
+      "user_name": "Ramesh Dharavat",
+      "day_pnl": 8723.0,
+      "trade_count": 1,
+      "wins": 1,
+      "losses": 0,
+      "win_rate": 100.0,
+      "trades": [
+        {
+          "tradingsymbol": "NIFTY26D0825550PE",
+          "side": "LONG",
+          "qty": 650,
+          "entry_time": "2026-12-03 09:53:10",
+          "exit_time": "2026-12-03 10:08:01",
+          "entry_price": 130.72,
+          "exit_price": 144.14,
+          "pnl": 8723.0,
+          "order_type": "LIMIT"
+        }
+      ],
+      "events": [
+        {
+          "time": "10:08:01",
+          "type": "POSITION_EXITED",
+          "message": "NIFTY26D0825550PE exited (SELL 650) — USER_MANUAL_EXIT"
+        },
+        {
+          "time": "09:58:38",
+          "type": "CONFIG_UPDATED",
+          "message": "Risk protection rules updated."
+        },
+        {
+          "time": "09:56:47",
+          "type": "CONFIG_UPDATED",
+          "message": "Risk protection rules updated."
+        },
+        {
+          "time": "09:56:42",
+          "type": "CONFIG_UPDATED",
+          "message": "Risk protection rules updated."
+        },
+        {
+          "time": "09:55:38",
+          "type": "CONFIG_UPDATED",
+          "message": "Risk protection rules updated."
+        },
+        {
+          "time": "09:53:10",
+          "type": "ORDER_ARMED",
+          "message": "Armed SL & Trailing SL protection for BUY 650 x NIFTY26D0825550PE"
+        }
+      ]
+    },
+    {
+      "account_id": "acc_2",
+      "user_name": "Sathish Inturi",
+      "day_pnl": 10419.5,
+      "trade_count": 1,
+      "wins": 1,
+      "losses": 0,
+      "win_rate": 100.0,
+      "trades": [
+        {
+          "tradingsymbol": "NIFTY26D0825550PE",
+          "side": "LONG",
+          "qty": 650,
+          "entry_time": "2026-12-03 09:53:10",
+          "exit_time": "2026-12-03 10:08:34",
+          "entry_price": 130.8,
+          "exit_price": 146.83,
+          "pnl": 10419.5,
+          "order_type": "LIMIT"
+        }
+      ],
+      "events": [
+        {
+          "time": "10:08:34",
+          "type": "MANUAL_EXIT_ALL",
+          "message": "Squared off 1 position(s) — USER_PANIC_SQUARE_OFF_ALL"
+        },
+        {
+          "time": "10:08:34",
+          "type": "POSITION_EXITED",
+          "message": "NIFTY26D0825550PE exited (SELL 650) — USER_PANIC_SQUARE_OFF_ALL"
+        },
+        {
+          "time": "10:07:39",
+          "type": "TRAILING_ACTIVATED",
+          "message": "Trailing SL activated at MTM ₹9,230.00 (Peak: ₹9,230.00)"
+        },
+        {
+          "time": "09:58:33",
+          "type": "CONFIG_UPDATED",
+          "message": "Risk protection rules updated."
+        },
+        {
+          "time": "09:55:44",
+          "type": "CONFIG_UPDATED",
+          "message": "Risk protection rules updated."
+        },
+        {
+          "time": "09:53:10",
+          "type": "ORDER_ARMED",
+          "message": "Armed SL & Trailing SL protection for BUY 650 x NIFTY26D0825550PE"
+        }
+      ]
+    }
+  ],
+  "what_was_done": [
+    "Executed 2 closed trade(s): 2 win(s), 0 loss(es).",
+    "Best trade: NIFTY26D0825550PE (Sathish Inturi) +₹10,419.50 | Worst: NIFTY26D0825550PE (Ramesh Dharavat) ₹8,723.00."
+  ],
+  "what_to_do": [
+    "Continue following Runner Target + Trailing SL discipline and stick to A+ setups."
+  ],
+  "user_notes": ""
+}
