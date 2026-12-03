@@ -1,6 +1,6 @@
 {
   "date": "2026-12-03",
-  "updated_at": "2026-12-03 15:35:42",
+  "updated_at": "2026-12-03 15:35:44",
   "combined_pnl": 19142.5,
   "total_trades": 2,
   "overall_win_rate": 100.0,
@@ -26,38 +26,7 @@
           "order_type": "LIMIT"
         }
       ],
-      "events": [
-        {
-          "time": "10:08:01",
-          "type": "POSITION_EXITED",
-          "message": "NIFTY26D0825550PE exited (SELL 650) — USER_MANUAL_EXIT"
-        },
-        {
-          "time": "09:58:38",
-          "type": "CONFIG_UPDATED",
-          "message": "Risk protection rules updated."
-        },
-        {
-          "time": "09:56:47",
-          "type": "CONFIG_UPDATED",
-          "message": "Risk protection rules updated."
-        },
-        {
-          "time": "09:56:42",
-          "type": "CONFIG_UPDATED",
-          "message": "Risk protection rules updated."
-        },
-        {
-          "time": "09:55:38",
-          "type": "CONFIG_UPDATED",
-          "message": "Risk protection rules updated."
-        },
-        {
-          "time": "09:53:10",
-          "type": "ORDER_ARMED",
-          "message": "Armed SL & Trailing SL protection for BUY 650 x NIFTY26D0825550PE"
-        }
-      ]
+      "events": []
     },
     {
       "account_id": "acc_2",
@@ -80,38 +49,7 @@
           "order_type": "LIMIT"
         }
       ],
-      "events": [
-        {
-          "time": "10:08:34",
-          "type": "MANUAL_EXIT_ALL",
-          "message": "Squared off 1 position(s) — USER_PANIC_SQUARE_OFF_ALL"
-        },
-        {
-          "time": "10:08:34",
-          "type": "POSITION_EXITED",
-          "message": "NIFTY26D0825550PE exited (SELL 650) — USER_PANIC_SQUARE_OFF_ALL"
-        },
-        {
-          "time": "10:07:39",
-          "type": "TRAILING_ACTIVATED",
-          "message": "Trailing SL activated at MTM ₹9,230.00 (Peak: ₹9,230.00)"
-        },
-        {
-          "time": "09:58:33",
-          "type": "CONFIG_UPDATED",
-          "message": "Risk protection rules updated."
-        },
-        {
-          "time": "09:55:44",
-          "type": "CONFIG_UPDATED",
-          "message": "Risk protection rules updated."
-        },
-        {
-          "time": "09:53:10",
-          "type": "ORDER_ARMED",
-          "message": "Armed SL & Trailing SL protection for BUY 650 x NIFTY26D0825550PE"
-        }
-      ]
+      "events": []
     }
   ],
   "what_was_done": [
