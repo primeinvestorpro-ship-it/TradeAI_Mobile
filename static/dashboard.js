@@ -3253,7 +3253,20 @@ function renderGuardianState(st) {
   const fundsEl = $('guardianAvailableFunds');
   if (fundsEl) {
     const fVal = st.available_funds != null ? Number(st.available_funds) : (st.combined && st.combined.available_funds != null ? Number(st.combined.available_funds) : null);
-    fundsEl.textContent = fVal != null ? `₹${fVal.toLocaleString('en-IN', {minimumFractionDigits: 0, maximumFractionDigits: 0})}` : '—';
+    fundsEl.textContent = fVal != null ? `₹${fVal.toLocaleString('en-IN', {minimumFractionDigits: 2, maximumFractionDigits: 2})}` : '—';
+  }
+  if ($('gdLastCheckTime')) {
+    $('gdLastCheckTime').textContent = new Date().toLocaleTimeString('en-IN', { hour12: true });
+  }
+  if ($('gdRiskStatusText')) {
+    $('gdRiskStatusText').textContent = st.trailing_active ? 'Trailing SL Locked' : ((st.positions && st.positions.length) ? 'Protecting Active' : 'All systems normal');
+    $('gdRiskStatusText').style.color = st.trailing_active ? '#10b981' : '#38bdf8';
+  }
+  if ($('gdHeroSpotLtp') && $('livePriceBox')) {
+    $('gdHeroSpotLtp').textContent = $('livePriceBox').textContent || '₹—';
+  }
+  if ($('gdHeroSpotTicker') && $('livePriceTicker')) {
+    $('gdHeroSpotTicker').textContent = `LIVE SPOT · ${$('livePriceTicker').textContent || 'NIFTY'}`;
   }
 
   const mtmEl = $('guardianCurrentMtm');
@@ -4577,3 +4590,22 @@ setInterval(() => {
       .catch(() => {});
   }
 }, 60000);
+
+window.guardianExitBySide = async function(targetSide) {
+  const st = await fetch(`/api/guardian/status?account_id=${encodeURIComponent(currentGuardianAccountId)}`).then(r => r.json()).catch(() => null);
+  const positions = (st && st.positions) || [];
+  const matching = positions.filter(p => (p.side || '').toUpperCase() === targetSide);
+  if (!matching.length) {
+    addLog(`[guardian] No open ${targetSide} positions to exit.`, 'info');
+    return;
+  }
+  if (!window.confirm(`Exit ${matching.length} open ${targetSide} position(s) at MARKET?`)) return;
+  for (const p of matching) {
+    await fetch('/api/guardian/exit_position', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ key: p.key, tradingsymbol: p.tradingsymbol, account_id: p.account_id || (currentGuardianAccountId === 'all' ? 'primary' : currentGuardianAccountId) }),
+    });
+  }
+  refreshGuardianStatus();
+};

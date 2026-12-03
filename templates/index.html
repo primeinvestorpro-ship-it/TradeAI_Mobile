@@ -15,7 +15,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=3.6" />
+  <link rel="stylesheet" href="/static/style.css?v=3.7" />
 </head>
 <body>
   <!-- Top bar -->
@@ -316,40 +316,77 @@
 
       <!-- ─── Live Kite Positions & MTM Risk Guardian Card ─── -->
       <section id="positionGuardianCard" class="card gd-card" style="margin-bottom:14px;">
-        <div class="gd-header">
-          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
-            <span style="font-size:20px;">🛡️</span>
-            <div>
-              <h3 style="margin:0;font-size:15px;font-weight:800;display:flex;align-items:center;gap:8px;">
-                Live Kite Positions &amp; MTM Risk Guardian
-                <span id="guardianStatusBadge" class="badge badge-success" style="font-size:10px;font-weight:700;">ARMED &amp; MONITORING</span>
-              </h3>
-              <span class="muted" style="font-size:11px;">Auto-protects ALL open Kite positions with MTM SL, Trailing SL &amp; Runner Target.</span>
+        <div class="gd-hero-grid">
+          <div class="gd-hero-main">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;">
+              <div style="display:flex;align-items:center;gap:10px;">
+                <span style="font-size:20px;">🛡️</span>
+                <div>
+                  <h3 style="margin:0;font-size:16px;font-weight:800;">Live Kite Positions</h3>
+                  <span class="muted" style="font-size:11px;">MTM Risk Guardian · Real-time 1s Protection</span>
+                </div>
+              </div>
+              <span id="guardianStatusBadge" class="badge badge-success" style="font-size:10px;font-weight:800;">● ARMED &amp; MONITORING</span>
+            </div>
+
+            <div class="gd-big-metrics">
+              <div>
+                <div class="gd-stat-lbl">AVAILABLE FUNDS</div>
+                <div id="guardianAvailableFunds" class="gd-big-val" style="color:#f8fafc;">—</div>
+                <div class="muted" style="font-size:10px;">Combined Trading Margin</div>
+              </div>
+              <div>
+                <div class="gd-stat-lbl">DAY P&amp;L (MTM)</div>
+                <div id="guardianDayPnl" class="gd-big-val">₹0.00</div>
+                <div id="guardianCurrentMtmSub" class="muted" style="font-size:10px;">Open MTM: <strong id="guardianCurrentMtm">₹0.00</strong></div>
+              </div>
+            </div>
+
+            <div class="gd-telemetry-strip">
+              <div>
+                <div class="gd-stat-lbl">RISK STATUS</div>
+                <div id="gdRiskStatusText" style="font-weight:800;color:#38bdf8;">All systems normal</div>
+              </div>
+              <div>
+                <div class="gd-stat-lbl">PEAK MTM</div>
+                <div id="guardianPeakMtm" style="font-weight:800;color:#10b981;">₹0.00</div>
+              </div>
+              <div>
+                <div class="gd-stat-lbl">ACTIVE SL FLOOR</div>
+                <div id="guardianActiveSl" style="font-weight:800;color:#f43f5e;">₹-4,000.00</div>
+              </div>
+              <div>
+                <div class="gd-stat-lbl">LAST CHECK</div>
+                <div id="gdLastCheckTime" style="font-weight:800;color:#cbd5e1;">—</div>
+              </div>
             </div>
           </div>
-          <div class="gd-stats-row">
-            <div class="gd-stat-tile">
-              <div class="gd-stat-lbl">Available Funds</div>
-              <div id="guardianAvailableFunds" class="gd-stat-val" style="color:#38bdf8;">—</div>
+
+          <div class="gd-hero-side">
+            <div class="gd-spot-widget">
+              <div>
+                <div class="gd-stat-lbl" id="gdHeroSpotTicker">LIVE SPOT · NIFTY</div>
+                <div id="gdHeroSpotLtp" style="font-size:22px;font-weight:800;color:#f8fafc;">₹—</div>
+              </div>
+              <div style="text-align:right;">
+                <span id="gdHeroSpotBadge" class="badge badge-success" style="font-size:10px;">● FEED</span>
+                <div id="gdHeroSpotSub" class="muted" style="font-size:10px;margin-top:3px;">NSE / BSE</div>
+              </div>
             </div>
-            <div class="gd-stat-tile">
-              <div class="gd-stat-lbl">Open MTM P&amp;L</div>
-              <div id="guardianCurrentMtm" class="gd-stat-val">₹0.00</div>
+
+            <div class="gd-side-exit-grid">
+              <button type="button" class="gd-side-btn-long" onclick="guardianExitBySide('LONG')" title="Square off only LONG open positions">
+                <div style="font-size:11px;">📈 LONG SL</div>
+                <div style="font-size:9px;opacity:0.8;font-weight:600;">Exit LONG positions</div>
+              </button>
+              <button type="button" class="gd-side-btn-short" onclick="guardianExitBySide('SHORT')" title="Square off only SHORT open positions">
+                <div style="font-size:11px;">📉 SHORT SL</div>
+                <div style="font-size:9px;opacity:0.8;font-weight:600;">Exit SHORT positions</div>
+              </button>
             </div>
-            <div class="gd-stat-tile">
-              <div class="gd-stat-lbl">Day Total P&amp;L</div>
-              <div id="guardianDayPnl" class="gd-stat-val">₹0.00</div>
-            </div>
-            <div class="gd-stat-tile">
-              <div class="gd-stat-lbl">Peak MTM</div>
-              <div id="guardianPeakMtm" class="gd-stat-val" style="color:#10b981;">₹0.00</div>
-            </div>
-            <div class="gd-stat-tile">
-              <div class="gd-stat-lbl">Active SL Floor</div>
-              <div id="guardianActiveSl" class="gd-stat-val" style="color:#f43f5e;">₹-4,000.00</div>
-            </div>
-            <button id="btnGuardianExitAll" type="button" class="btn btn-danger btn-sm" onclick="guardianExitAll()" style="font-weight:800;padding:8px 14px;border-radius:10px;">
-              🚨 SQUARE OFF ALL
+
+            <button id="btnGuardianExitAll" type="button" class="btn btn-danger btn-sm" onclick="guardianExitAll()" style="width:100%;font-weight:800;padding:9px 14px;border-radius:10px;">
+              🚨 SQUARE OFF ALL POSITIONS
             </button>
           </div>
         </div>
@@ -1834,6 +1871,6 @@
     </div>
   </div>
 
-  <script src="/static/dashboard.js?v=6.1"></script>
+  <script src="/static/dashboard.js?v=6.2"></script>
 </body>
 </html>

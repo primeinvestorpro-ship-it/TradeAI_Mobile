@@ -2737,3 +2737,103 @@ tbody tr:hover {
   transform: translateY(-1px);
   box-shadow: 0 0 22px rgba(16, 185, 129, 0.6) !important;
 }
+
+/* ── Global Neon-Glass Card Cohesion & Live Kite Hero Split ───────────────── */
+.card,
+.option-chain-card,
+#atmEdgeCard {
+  border: 1px solid rgba(56, 189, 248, 0.22) !important;
+  box-shadow: 0 8px 28px rgba(4, 6, 18, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.04) !important;
+}
+
+.gd-hero-grid {
+  display: grid;
+  grid-template-columns: 1.5fr 1fr;
+  gap: 12px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--th-border);
+}
+
+@media (max-width: 900px) {
+  .gd-hero-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.gd-hero-main {
+  background: linear-gradient(145deg, rgba(14, 22, 42, 0.9) 0%, rgba(16, 14, 34, 0.95) 100%);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 14px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 12px;
+  box-shadow: 0 0 24px rgba(14, 165, 233, 0.14);
+}
+
+.gd-big-metrics {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+}
+
+.gd-big-val {
+  font-size: 26px;
+  font-weight: 800;
+  letter-spacing: -0.6px;
+  line-height: 1.15;
+}
+
+.gd-telemetry-strip {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(148, 163, 184, 0.15);
+  font-size: 11px;
+}
+
+.gd-hero-side {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.gd-spot-widget {
+  background: var(--th-surface);
+  border: 1px solid rgba(56, 189, 248, 0.25);
+  border-radius: 12px;
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.gd-side-exit-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.gd-side-btn-long {
+  background: rgba(14, 165, 233, 0.12) !important;
+  border: 1px solid rgba(56, 189, 248, 0.45) !important;
+  color: #38bdf8 !important;
+  border-radius: 10px !important;
+  padding: 8px 10px !important;
+  font-weight: 800 !important;
+  text-align: left;
+  cursor: pointer;
+}
+
+.gd-side-btn-short {
+  background: rgba(139, 92, 246, 0.12) !important;
+  border: 1px solid rgba(167, 139, 250, 0.45) !important;
+  color: #c4b5fd !important;
+  border-radius: 10px !important;
+  padding: 8px 10px !important;
+  font-weight: 800 !important;
+  text-align: left;
+  cursor: pointer;
+}
