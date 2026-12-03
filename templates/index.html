@@ -15,7 +15,7 @@
       } catch (e) {}
     })();
   </script>
-  <link rel="stylesheet" href="/static/style.css?v=3.5" />
+  <link rel="stylesheet" href="/static/style.css?v=3.6" />
 </head>
 <body>
   <!-- Top bar -->
@@ -395,11 +395,11 @@
         <div class="gd-rules-wrap">
           <div class="gd-rules-grid">
             <div class="gd-rule-box">
-              <label class="gd-rule-lbl"><input type="checkbox" id="gdMtmSlEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('mtm_sl_enabled', True) }} /> MTM Stop Loss (₹)</label>
+              <label class="gd-rule-lbl gd-switch"><input type="checkbox" id="gdMtmSlEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('mtm_sl_enabled', True) }} /> MTM Stop Loss (₹)</label>
               <input type="number" id="gdMaxLoss" oninput="window._guardianInputsDirty=true" value="{{ settings.get('max_loss', 4000) }}" step="100" min="100" class="gd-rule-input" style="color:#f43f5e;" />
             </div>
             <div class="gd-rule-box">
-              <label class="gd-rule-lbl"><input type="checkbox" id="gdTrailEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('trailing_sl_enabled', True) }} /> Trailing SL · Activate @ ₹</label>
+              <label class="gd-rule-lbl gd-switch"><input type="checkbox" id="gdTrailEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('trailing_sl_enabled', True) }} /> Trailing SL · Activate @ ₹</label>
               <input type="number" id="gdTrailAct" oninput="window._guardianInputsDirty=true" value="{{ settings.get('trailing_activation', 1500) }}" step="100" min="100" class="gd-rule-input" style="color:#10b981;" />
             </div>
             <div class="gd-rule-box">
@@ -407,26 +407,26 @@
               <input type="number" id="gdTrailGap" oninput="window._guardianInputsDirty=true" value="{{ settings.get('trailing_gap', 750) }}" step="50" min="50" class="gd-rule-input" style="color:#38bdf8;" />
             </div>
             <div class="gd-rule-box">
-              <label class="gd-rule-lbl"><input type="checkbox" id="gdPerPosEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('per_pos_sl_enabled', True) }} /> Per-Pos SL (%)</label>
+              <label class="gd-rule-lbl gd-switch"><input type="checkbox" id="gdPerPosEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('per_pos_sl_enabled', True) }} /> Per-Pos SL (%)</label>
               <input type="number" id="gdPerPosPct" oninput="window._guardianInputsDirty=true" value="{{ settings.get('per_pos_sl_pct', 25) }}" step="1" min="1" max="95" class="gd-rule-input" style="color:#f43f5e;" />
             </div>
             <div class="gd-rule-box">
-              <label class="gd-rule-lbl"><input type="checkbox" id="gdTargetEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('target_enabled', False) }} /> Target (₹)</label>
+              <label class="gd-rule-lbl gd-switch"><input type="checkbox" id="gdTargetEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('target_enabled', False) }} /> Target (₹)</label>
               <input type="number" id="gdTargetProfit" oninput="window._guardianInputsDirty=true" value="{{ settings.get('target_profit', 8000) }}" step="100" min="100" class="gd-rule-input" style="color:#10b981;" />
             </div>
           </div>
 
           <div class="gd-pro-bar">
             <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;">
-              <label class="gd-pro-toggle" title="Auto-step Target higher and lock ~80-90% profit via Trailing SL instead of exiting 100%">
+              <label class="gd-pro-toggle gd-switch" title="Auto-step Target higher and lock ~80-90% profit via Trailing SL instead of exiting 100%">
                 <input type="checkbox" id="gdRunnerTargetEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('runner_target_enabled', True) }} />
                 🚀 Runner Target
               </label>
-              <label class="gd-pro-toggle" title="Book 50% of lots at Target 1 and trail the remaining 50%">
+              <label class="gd-pro-toggle gd-switch" title="Book 50% of lots at Target 1 and trail the remaining 50%">
                 <input type="checkbox" id="gdPartialBookEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('partial_book_enabled', False) }} />
                 💰 50% Book @ T1
               </label>
-              <label class="gd-pro-toggle" title="Require 2 consecutive polls below Trailing SL to avoid 1-tick spread wicks">
+              <label class="gd-pro-toggle gd-switch" title="Require 2 consecutive polls below Trailing SL to avoid 1-tick spread wicks">
                 <input type="checkbox" id="gdWickFilterEnabled" onchange="saveGuardianConfig()" {{ 'checked' if settings.get('wick_filter_enabled', False) }} />
                 🛡️ 2s Wick Filter
               </label>
@@ -434,8 +434,8 @@
             <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <span id="gdEditingAccountLabel" class="badge badge-info" style="font-size:11px;padding:4px 10px;">SL Rules: Primary Kite</span>
               <span id="gdSaveMsg" style="font-size:11px;color:#10b981;font-weight:700;"></span>
-              <button type="button" class="btn btn-primary btn-sm" onclick="saveGuardianConfig()" style="font-weight:800;padding:6px 14px;">
-                💾 Apply &amp; Arm SL
+              <button type="button" class="btn btn-sm gd-arm-btn" onclick="saveGuardianConfig()" style="font-weight:800;padding:7px 16px;">
+                🛡️ Apply &amp; Arm SL
               </button>
             </div>
           </div>
