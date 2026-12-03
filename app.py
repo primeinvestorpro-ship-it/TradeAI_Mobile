@@ -48,6 +48,7 @@ import account_manager
 import trade_journal
 import alerts_notifier
 import chartink_handler
+import atm_edge_engine
 from kite_client import KiteClient, extract_request_token, load_cached_access_token, set_callback_result
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -893,6 +894,91 @@ def option_chain_all_strikes():
         if not data:
             return jsonify({"ok": False, "error": f"No option strikes found for {ticker}"}), 404
         return jsonify({"ok": True, "data": data})
+    except Exception as exc:  # noqa: BLE001
+        return jsonify({"ok": False, "error": str(exc)}), 500
+
+
+@app.route("/api/atm_edge", methods=["GET"])
+def atm_edge_route():
+    """Evaluates NIFTY 50 intraday ATM option buying quantitative edge."""
+    settings = load_settings()
+    ticker = (request.args.get("ticker") or "NIFTY").strip().upper()
+    with STATE_LOCK:
+        kite_client = STATE["kite_client"]
+    if not kite_client:
+        return jsonify({"ok": False, "error": "Please login to Kite first"}), 400
+
+    try:
+        oc = futures_engine.build_option_chain_data(kite_client, ticker, settings=settings, log=_make_log(), force_live=True)
+        if not oc or not oc.get("rows"):
+            return jsonify({"ok": False, "error": f"Option chain unavailable for {ticker}"}), 404
+
+        atm_row = next((r for r in oc["rows"] if r.get("is_atm")), oc["rows"][len(oc["rows"]) // 2])
+        ce = atm_row.get("ce") or {}
+        pe = atm_row.get("pe") or {}
+        ce_sym = ce.get("tradingsymbol") or ""
+        pe_sym = pe.get("tradingsymbol") or ""
+        exch = oc.get("exchange") or "NFO"
+
+        # Fetch India VIX & bid-ask depth for ATM legs
+        india_vix = 13.5
+        ce_spread_pct = 0.4
+        pe_spread_pct = 0.4
+        try:
+            q_syms = ["NSE:INDIA VIX"]
+            if ce_sym:
+                q_syms.append(f"{exch}:{ce_sym}")
+            if pe_sym:
+                q_syms.append(f"{exch}:{pe_sym}")
+            q = kite_client.get_quote(q_syms) or {}
+            if q.get("NSE:INDIA VIX", {}).get("last_price"):
+                india_vix = float(q["NSE:INDIA VIX"]["last_price"])
+            for sym_k, is_ce in ((f"{exch}:{ce_sym}", True), (f"{exch}:{pe_sym}", False)):
+                qd = q.get(sym_k) or {}
+                depth = qd.get("depth") or {}
+                buys = depth.get("buy") or []
+                sells = depth.get("sell") or []
+                if buys and sells and buys[0].get("price") and sells[0].get("price"):
+                    bid = float(buys[0]["price"])
+                    ask = float(sells[0]["price"])
+                    mid = 0.5 * (bid + ask)
+                    sp = ((ask - bid) / mid * 100.0) if mid > 0 else 0.4
+                    if is_ce:
+                        ce_spread_pct = sp
+                    else:
+                        pe_spread_pct = sp
+        except Exception:
+            pass
+
+        # Fetch 5m candles for momentum
+        candles_5m = None
+        try:
+            spot_instr = futures_engine.get_spot_instrument(kite_client, ticker)
+            now_dt = datetime.datetime.now()
+            start_dt = now_dt.replace(hour=9, minute=15, second=0, microsecond=0)
+            candles_5m = kite_client.get_intraday_history(spot_instr["instrument_token"], start_dt, now_dt, interval="5minute")
+        except Exception:
+            candles_5m = None
+
+        report = atm_edge_engine.evaluate_atm_edge(
+            spot_price=float(oc.get("spot_price") or 0),
+            atm_strike=float(oc.get("atm_strike") or 0),
+            nearest_expiry=str(oc.get("nearest_expiry") or ""),
+            ce_ltp=float(ce.get("ltp") or 0),
+            pe_ltp=float(pe.get("ltp") or 0),
+            ce_oi=int(ce.get("oi") or 0),
+            pe_oi=int(pe.get("oi") or 0),
+            ce_vol=int(ce.get("volume") or 0),
+            pe_vol=int(pe.get("volume") or 0),
+            india_vix=india_vix,
+            ce_spread_pct=ce_spread_pct,
+            pe_spread_pct=pe_spread_pct,
+            pcr=float(oc.get("pcr") or 1.0),
+            upside_prob=float(oc.get("upside_probability") or 0.5),
+            lot_size=int(oc.get("lot_size") or 65),
+            candles_5m=candles_5m,
+        )
+        return jsonify({"ok": True, "edge": report})
     except Exception as exc:  # noqa: BLE001
         return jsonify({"ok": False, "error": str(exc)}), 500
 

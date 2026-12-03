@@ -4416,3 +4416,111 @@ window.testChartinkWebhook = async function() {
   if ($('ciStatusMsg')) $('ciStatusMsg').textContent = res.ok ? `✅ Triggered ${res.count} alert(s) (Popup + WhatsApp)!` : `❌ ${res.error || 'Failed'}`;
   await refreshChartinkModal();
 };
+
+// ── NIFTY 50 Intraday ATM Option Buying Volatility & Edge Card ───────────────
+window.toggleAtmEdgeCard = function() {
+  const card = $('atmEdgeCard');
+  const btn = $('btnToggleAtmEdge');
+  if (!card) return;
+  const hidden = card.classList.toggle('hidden');
+  if (btn) {
+    btn.classList.toggle('active', !hidden);
+    btn.textContent = `⚡ ATM Vol Edge: ${hidden ? 'Show' : 'Hide'}`;
+  }
+  if (!hidden) loadAtmEdgeCard();
+};
+
+window.loadAtmEdgeCard = async function() {
+  const oneLiner = $('atmEdgeOneLiner');
+  if (oneLiner) oneLiner.textContent = 'Computing live Black-76 IV, Gamma, Theta/15m & Expectancy...';
+  try {
+    const res = await fetch('/api/atm_edge?ticker=NIFTY').then(r => r.json());
+    if (!res.ok || !res.edge) {
+      if (oneLiner) oneLiner.textContent = `❌ ${res.error || 'Unable to compute ATM Edge'}`;
+      return;
+    }
+    renderAtmEdgeCard(res.edge);
+  } catch (e) {
+    if (oneLiner) oneLiner.textContent = `❌ ${e.message}`;
+  }
+};
+
+function renderAtmEdgeCard(e) {
+  const dec = e.decision || {};
+  const badge = $('atmEdgeDecisionBadge');
+  if (badge) {
+    badge.textContent = dec.buy_today ? `✅ ${dec.choice}` : `⛔ ${dec.choice}`;
+    badge.className = `badge ${dec.buy_today ? 'badge-bull' : 'badge-bear'}`;
+  }
+  if ($('atmEdgeMeta')) {
+    $('atmEdgeMeta').textContent = `Spot: ₹${e.spot_price} | ATM: ${e.atm_strike} | Exp: ${e.nearest_expiry} | VIX: ${e.india_vix} | Mid IV: ${e.iv_now_pct}% | Straddle: ₹${e.atm_straddle_price}`;
+  }
+  if ($('atmEdgeOneLiner')) {
+    $('atmEdgeOneLiner').textContent = e.one_liner;
+    $('atmEdgeOneLiner').style.borderColor = dec.buy_today ? '#10b981' : '#f43f5e';
+  }
+  const fRow = $('atmEdgeFiltersRow');
+  if (fRow && e.filters) {
+    const labels = [
+      ['A_iv_velocity', 'A: IV Velocity'],
+      ['B_straddle_math', 'B: Straddle Math'],
+      ['C_oi_micro', 'C: OI Micro'],
+      ['D_gamma_amp', 'D: Gamma Amp'],
+      ['E_microstructure', 'E: Microstructure'],
+    ];
+    const pills = labels.map(([k, lbl]) => {
+      const f = e.filters[k] || {};
+      return `<span class="badge ${f.pass ? 'badge-bull' : 'badge-bear'}" title="${f.value || ''}">${f.pass ? '✓' : '✗'} ${lbl} (${f.value || ''})</span>`;
+    });
+    const tc = e.filters.time_cutoff || {};
+    pills.push(`<span class="badge ${tc.violated ? 'badge-bear' : 'badge-bull'}">${tc.violated ? '✗' : '✓'} Cutoff (${tc.cutoff || '14:00 IST'})</span>`);
+    fRow.innerHTML = pills.join('');
+  }
+  const sGrid = $('atmEdgeScoresGrid');
+  if (sGrid && e.edge_scores) {
+    sGrid.innerHTML = [
+      ['CALL EDGE SCORE', e.edge_scores.call],
+      ['PUT EDGE SCORE', e.edge_scores.put],
+      ['STRADDLE EDGE SCORE', e.edge_scores.straddle],
+      ['FILTERS PASSED', `${e.filters_passed}/5`],
+    ].map(([lbl, val]) => `<div class="gd-rule-box">
+      <div class="muted" style="font-size:10px;font-weight:700;">${lbl}</div>
+      <div style="font-size:18px;font-weight:800;color:var(--th-title);">${val}${typeof val === 'number' ? '/100' : ''}</div>
+    </div>`).join('');
+  }
+  const tbody = $('atmEdgeExpBody');
+  if (tbody && Array.isArray(e.expectancy_table)) {
+    tbody.innerHTML = e.expectancy_table.map(r => {
+      const col = r.net_expectancy_pts >= 0 ? '#10b981' : '#f43f5e';
+      return `<tr>
+        <td><strong>${r.structure}</strong></td>
+        <td>${r.win_prob_pct}%</td>
+        <td>${r.required_move_pts} pts</td>
+        <td>${r.time_window_min} min</td>
+        <td>${r.expected_move_pts} pts</td>
+        <td style="font-weight:800;color:${col};">${r.net_expectancy_pts >= 0 ? '+' : ''}${r.net_expectancy_pts} pts (₹${r.net_expectancy_inr})</td>
+      </tr>`;
+    }).join('');
+  }
+  const bGrid = $('atmEdgeBottomGrid');
+  if (bGrid) {
+    const rp = e.regime_probs || {};
+    const rm = e.risk_metrics || {};
+    bGrid.innerHTML = `
+      <div class="gd-rule-box">
+        <div class="muted" style="font-size:10px;font-weight:800;">TIME-ADJUSTED REGIME PROBS (100%)</div>
+        <div style="font-size:12px;">Slow Range: <strong>${rp.slow_range}%</strong> · Comp→Exp: <strong>${rp.compression_expansion}%</strong></div>
+        <div style="font-size:12px;">Fast Trend: <strong>${rp.fast_trend}%</strong> · Erratic Chop: <strong>${rp.erratic_chop}%</strong></div>
+      </div>
+      <div class="gd-rule-box">
+        <div class="muted" style="font-size:10px;font-weight:800;">TRADE DECISION (${dec.choice})</div>
+        <div style="font-size:12px;">Strike: <strong>${dec.strike}</strong> · Window: <strong>${dec.entry_window}</strong></div>
+        <div style="font-size:12px;">Size: <strong>${dec.size_rule}</strong> · ${dec.stop_rule}</div>
+      </div>
+      <div class="gd-rule-box">
+        <div class="muted" style="font-size:10px;font-weight:800;">RISK METRICS</div>
+        <div style="font-size:12px;">Theta/15m: <strong>₹${rm.theta_burn_15m_inr}</strong> · IV Exp: <strong>${rm.iv_expansion_prob_pct}%</strong> · IV Crush: <strong>${rm.iv_crush_risk_pct}%</strong></div>
+        <div style="font-size:11px;color:#f43f5e;">Invalidation: ${rm.invalidation}</div>
+      </div>`;
+  }
+}

@@ -463,6 +463,7 @@
         <span style="margin-left:auto;display:inline-flex;gap:6px;flex-wrap:wrap;">
           <button id="btnToggleStrategyF" type="button" class="view-btn" onclick="toggleStrategyPanel('sustainedBreakoutCard','btnToggleStrategyF','⚡ Strategy F')">⚡ Strategy F: Show</button>
           <button id="btnToggleStrategyG" type="button" class="view-btn" onclick="toggleStrategyPanel('gtiTraderCard','btnToggleStrategyG','👑 Strategy G: GTI')">👑 Strategy G: GTI: Show</button>
+          <button id="btnToggleAtmEdge" type="button" class="view-btn" onclick="toggleAtmEdgeCard()">⚡ ATM Vol Edge: Show</button>
           <button id="btnOpenJournal" type="button" class="view-btn" onclick="openJournalModal()" style="border-color:rgba(139,92,246,0.45);">📓 Journal &amp; P&amp;L</button>
           <button id="btnOpenWhatsApp" type="button" class="view-btn" onclick="openWhatsAppModal()" style="border-color:rgba(16,185,129,0.45);">📲 Alerts (TG/WA)</button>
           <button id="btnOpenChartink" type="button" class="view-btn" onclick="openChartinkModal()" style="border-color:rgba(56,189,248,0.45);">📡 Chartink</button>
@@ -672,6 +673,48 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <!-- NIFTY 50 Intraday ATM Option Buying Volatility & Edge Engine Card -->
+      <section id="atmEdgeCard" class="card mt-8 hidden">
+        <div class="scanner-signals-header" style="flex-wrap:wrap;gap:10px;border-bottom:1px solid var(--th-border);padding-bottom:10px;">
+          <div>
+            <h3 class="card-title" style="margin:0;display:flex;align-items:center;gap:8px;">
+              ⚡ NIFTY 50 Intraday ATM Option Buying Edge Engine
+              <span id="atmEdgeDecisionBadge" class="badge badge-neutral" style="font-size:11px;font-weight:800;">—</span>
+            </h3>
+            <div id="atmEdgeMeta" class="muted" style="font-size:11px;margin-top:2px;">Volatility Acceleration · Gamma Amplification · Theta Burn vs Speed</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <button type="button" class="btn btn-sm btn-primary" onclick="loadAtmEdgeCard()" style="font-weight:700;">🔄 Evaluate Live Edge</button>
+          </div>
+        </div>
+
+        <div id="atmEdgeOneLiner" style="margin:10px 0;padding:10px 12px;border-radius:10px;background:var(--th-surface);border:1px solid var(--th-border);font-size:13px;font-weight:800;">
+          Click "Evaluate Live Edge" to compute live IV velocity, Gamma, Theta/15m, and Expectancy.
+        </div>
+
+        <div id="atmEdgeFiltersRow" style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px;"></div>
+
+        <div id="atmEdgeScoresGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-bottom:10px;"></div>
+
+        <div class="table-container" style="margin-bottom:10px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Structure</th>
+                <th>Win Prob</th>
+                <th>Required Move</th>
+                <th>Window</th>
+                <th>Expected Move</th>
+                <th>Net Expectancy</th>
+              </tr>
+            </thead>
+            <tbody id="atmEdgeExpBody"></tbody>
+          </table>
+        </div>
+
+        <div id="atmEdgeBottomGrid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px;"></div>
       </section>
 
       <!-- Strategy F: NIFTY 50 Sustained Breakout + F&O OI Confirmation Dashboard -->
@@ -1770,6 +1813,6 @@
     </div>
   </div>
 
-  <script src="/static/dashboard.js?v=5.9"></script>
+  <script src="/static/dashboard.js?v=6.0"></script>
 </body>
 </html>

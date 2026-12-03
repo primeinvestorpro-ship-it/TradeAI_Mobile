@@ -479,3 +479,28 @@ def test_telegram_detect_and_send(monkeypatch):
     assert res["ok"] is True
     assert res["chat_id"] == "99887766"
     assert notifier.get_config()["phone"] == "99887766"
+
+
+def test_atm_edge_engine_evaluates_filters_and_time_cutoff():
+    import datetime
+    import atm_edge_engine
+
+    # Past 14:00 IST -> auto NO TRADE
+    late = datetime.datetime(2026, 12, 3, 14, 30)
+    res_late = atm_edge_engine.evaluate_atm_edge(
+        spot_price=25650.0,
+        atm_strike=25650.0,
+        nearest_expiry="2026-12-08",
+        ce_ltp=140.0,
+        pe_ltp=130.0,
+        ce_oi=5000000,
+        pe_oi=5500000,
+        ce_vol=200000,
+        pe_vol=220000,
+        now_ist=late,
+    )
+    assert res_late["decision"]["buy_today"] is False
+    assert res_late["decision"]["choice"] == "NO TRADE"
+    assert res_late["filters"]["time_cutoff"]["violated"] is True
+    assert sum(res_late["regime_probs"].values()) == 100
+    assert len(res_late["expectancy_table"]) == 3
