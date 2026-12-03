@@ -86,6 +86,17 @@
               <div class="profile-dropdown-sub">Dashboard Appearance</div>
             </div>
             <div class="profile-theme-section">
+              <div class="profile-theme-label">View Mode</div>
+              <div style="display:flex;gap:6px;margin-bottom:10px;">
+                <button type="button" class="theme-swatch-btn" id="btnViewModeNight" onclick="setViewLightNight('night')" style="flex:1;justify-content:center;" title="Switch to Night / Dark Mode">
+                  <span style="font-size:14px;">🌙</span>
+                  <span class="theme-name">Night</span>
+                </button>
+                <button type="button" class="theme-swatch-btn" id="btnViewModeDay" onclick="setViewLightNight('day')" style="flex:1;justify-content:center;" title="Switch to Day / Light Mode">
+                  <span style="font-size:14px;">☀️</span>
+                  <span class="theme-name">Day Light</span>
+                </button>
+              </div>
               <div class="profile-theme-label">Market Themes</div>
               <div class="theme-grid">
                 <button type="button" class="theme-swatch-btn" data-theme-id="violet" onclick="setDashboardTheme('violet')">
@@ -113,6 +124,9 @@
                   <span class="theme-name">Daylight Classic</span>
                 </button>
               </div>
+              <div style="margin-top:10px;padding-top:10px;border-top:1px solid var(--th-border);">
+                <a href="/static/TradeAI.apk" download class="argon-pill-btn" style="width:100%;justify-content:center;background:rgba(45,206,137,0.15);color:#2dce89;border-color:rgba(45,206,137,0.4);text-decoration:none;display:inline-flex;align-items:center;gap:6px;padding:7px 10px;border-radius:8px;font-size:12px;font-weight:700;" title="Download TradeAI Android APK">📱 Download Android APK</a>
+              </div>
             </div>
           </div>
         </div>
@@ -133,27 +147,7 @@
         <button class="ticker-pill" data-symbol="TATAMOTORS">TATAMOTORS</button>
         <button class="ticker-pill" data-symbol="SBIN">SBIN</button>
       </div>
-      <div class="argon-header-actions">
-        <a href="/static/TradeAI.apk" download class="argon-pill-btn" style="background:rgba(45,206,137,0.15);color:#2dce89;border-color:rgba(45,206,137,0.4);text-decoration:none;display:inline-flex;align-items:center;gap:4px;" title="Download TradeAI Android APK">📱 Android APK</a>
-        <div class="quick-filters-wrap" id="quickFiltersWrap" style="position:relative;display:inline-block;">
-          <button id="btnQuickFilters" class="argon-pill-btn" onclick="toggleQuickFilters(event)">Filters ▾</button>
-          <div id="quickFiltersDropdown" class="bell-dropdown hidden" style="width:240px;right:0;top:calc(100% + 8px);">
-            <div style="font-size:11px;font-weight:800;margin-bottom:8px;color:var(--th-title);">⚡ Quick Dashboard Filters</div>
-            <div style="font-size:10px;color:var(--th-muted);font-weight:700;margin-bottom:4px;">SIGNAL DIRECTION</div>
-            <div style="display:flex;gap:4px;margin-bottom:10px;">
-              <button type="button" class="btn btn-sm btn-primary" data-sig-filter="ALL" onclick="applyQuickSignalFilter('ALL')" style="flex:1;font-size:10px;padding:3px;">All</button>
-              <button type="button" class="btn btn-sm btn-secondary" data-sig-filter="BULL" onclick="applyQuickSignalFilter('BULL')" style="flex:1;font-size:10px;padding:3px;">Bull/Buy</button>
-              <button type="button" class="btn btn-sm btn-secondary" data-sig-filter="BEAR" onclick="applyQuickSignalFilter('BEAR')" style="flex:1;font-size:10px;padding:3px;">Bear/Sell</button>
-            </div>
-            <div style="font-size:10px;color:var(--th-muted);font-weight:700;margin-bottom:4px;">VIEW MODE</div>
-            <div style="display:flex;gap:4px;">
-              <button type="button" class="btn btn-sm btn-secondary" onclick="$('viewBtnBoth')?.click();toggleQuickFilters()" style="flex:1;font-size:10px;padding:3px;">Both</button>
-              <button type="button" class="btn btn-sm btn-secondary" onclick="$('viewBtnFutures')?.click();toggleQuickFilters()" style="flex:1;font-size:10px;padding:3px;">Futures</button>
-              <button type="button" class="btn btn-sm btn-secondary" onclick="$('viewBtnOptions')?.click();toggleQuickFilters()" style="flex:1;font-size:10px;padding:3px;">Options</button>
-            </div>
-          </div>
-        </div>
-      </div>
+      <div class="argon-header-actions"></div>
     </div>
   </header>
 
@@ -190,17 +184,6 @@
         <h3 class="card-title">Live Price</h3>
         <div id="livePriceBox" class="ltp-display">—</div>
         <div id="livePriceTicker" class="ltp-sub">—</div>
-      </section>
-
-      
-      <!-- Manual trade override -->
-      <section class="card">
-        <h3 class="card-title">Manual Override</h3>
-        <p class="card-hint">Skip analysis — enter directly</p>
-        <div class="btn-group-horiz">
-          <button id="btnLong" class="btn btn-long" disabled>▲ LONG</button>
-          <button id="btnShort" class="btn btn-short" disabled>▼ SHORT</button>
-        </div>
       </section>
 
       
@@ -365,12 +348,12 @@
           <div class="gd-hero-side">
             <div class="gd-spot-widget">
               <div>
-                <div class="gd-stat-lbl" id="gdHeroSpotTicker">LIVE SPOT · NIFTY</div>
+                <div class="gd-stat-lbl" id="gdHeroSpotTicker">LIVE SPOT · NIFTY 50</div>
                 <div id="gdHeroSpotLtp" style="font-size:22px;font-weight:800;color:#f8fafc;">₹—</div>
               </div>
               <div style="text-align:right;">
                 <span id="gdHeroSpotBadge" class="badge badge-success" style="font-size:10px;">● FEED</span>
-                <div id="gdHeroSpotSub" class="muted" style="font-size:10px;margin-top:3px;">NSE / BSE</div>
+                <div id="gdHeroSpotSub" class="muted" style="font-size:10px;margin-top:3px;">FUT: — · NSE / BSE</div>
               </div>
             </div>
 
@@ -584,22 +567,49 @@
       </section>
 
       
-      <!-- Option Chain Card (ATM +/- 5 Strikes) -->
+      <!-- Kite-Style Stock & Index Option Chain Card -->
       <section id="optionChainCard" class="card option-chain-card hidden">
-        <div class="option-chain-header">
+        <div class="option-chain-header" style="flex-wrap:wrap;gap:10px;">
           <div>
             <h3 class="card-title" style="margin-bottom:2px;">
-              📊 Option Chain <span class="badge badge-accent">ATM ± 5 Strikes</span>
+              📊 Kite Option Chain <span class="badge badge-accent" id="optScopeBadge">ATM ± 5</span>
             </h3>
             <p id="optionChainMeta" class="muted small">—</p>
           </div>
-          <div class="option-chain-badges">
-            <select id="optExpirySelect" class="opt-tag" onchange="changeOptionChainExpiry(this.value)" title="Select Current Week or Month Expiry" style="padding:3px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">
+          <div class="option-chain-badges" style="flex-wrap:wrap;gap:6px;align-items:center;">
+            <select id="optInstrumentSelect" class="opt-tag" onchange="switchOptionChainInstrument(this.value)" title="Switch Index or F&O Stock Option Chain" style="padding:4px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">
+              <optgroup label="Indices">
+                <option value="NIFTY">NIFTY</option>
+                <option value="BANKNIFTY">BANKNIFTY</option>
+                <option value="FINNIFTY">FINNIFTY</option>
+                <option value="MIDCPNIFTY">MIDCPNIFTY</option>
+                <option value="SENSEX">SENSEX</option>
+                <option value="BANKEX">BANKEX</option>
+              </optgroup>
+              <optgroup label="F&amp;O Stocks">
+                <option value="RELIANCE">RELIANCE</option>
+                <option value="TCS">TCS</option>
+                <option value="INFY">INFY</option>
+                <option value="HDFCBANK">HDFCBANK</option>
+                <option value="ICICIBANK">ICICIBANK</option>
+                <option value="SBIN">SBIN</option>
+                <option value="TATAMOTORS">TATAMOTORS</option>
+                <option value="AXISBANK">AXISBANK</option>
+                <option value="LT">LT</option>
+                <option value="BAJFINANCE">BAJFINANCE</option>
+                <option value="BHARTIARTL">BHARTIARTL</option>
+                <option value="ITC">ITC</option>
+                <option value="MARUTI">MARUTI</option>
+                <option value="SUNPHARMA">SUNPHARMA</option>
+              </optgroup>
+            </select>
+            <input id="optCustomTickerInput" type="text" placeholder="Any F&amp;O…" style="width:84px;padding:4px 7px;border-radius:6px;border:1px solid var(--th-border);background:var(--th-card-bg);color:var(--th-text);font-size:11px;font-weight:700;text-transform:uppercase;" onkeydown="if(event.key==='Enter'){switchOptionChainInstrument(this.value);}" />
+            <select id="optExpirySelect" class="opt-tag" onchange="changeOptionChainExpiry(this.value)" title="Select Expiry (with DTE)" style="padding:4px 8px;border-radius:6px;font-size:11px;font-weight:700;cursor:pointer;">
               <option value="">Expiry: —</option>
             </select>
             <span id="optExpiryBadge" class="opt-tag" style="display:none;">Expiry: —</span>
             <span id="optStepBadge" class="opt-tag">Step: —</span>
-            <span id="optAtmBadge" class="opt-tag opt-tag-atm">ATM: —</span>
+            <button type="button" id="optAtmBadge" class="opt-tag opt-tag-atm" onclick="scrollToAtmRow()" style="cursor:pointer;border:none;" title="Click to center on ATM strike">ATM: —</button>
           </div>
         </div>
 
@@ -654,11 +664,16 @@
           </div>
         </div>
 
-        <!-- 11-Row Option Chain Table with Manual Buy/Sell -->
+        <!-- Kite Option Chain Table with OI Bars, Greeks & Basket Mode -->
         <div class="table-container mt-12">
           <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;flex-wrap:wrap;gap:8px;">
-            <span style="font-size:12px;font-weight:700;color:#94a3b8;letter-spacing:.05em;">📋 OPTION CHAIN — ATM ± 5 STRIKES</span>
-            <div style="display:flex;align-items:center;gap:8px;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <span style="font-size:12px;font-weight:700;color:#94a3b8;letter-spacing:.05em;">📋 KITE OPTION CHAIN</span>
+              <button type="button" id="btnToggleChainScope" onclick="toggleOptionChainScope()" style="padding:3px 9px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-size:11px;font-weight:700;cursor:pointer;" title="Switch between ATM ± 5 and Extended ± 15 strikes">📏 ATM ± 5</button>
+              <button type="button" id="btnToggleGreeks" onclick="toggleOptionChainGreeks()" style="padding:3px 9px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-size:11px;font-weight:700;cursor:pointer;" title="Toggle Delta, Theta, Gamma, Vega & IV%">ƒ(x) Greeks: OFF</button>
+              <button type="button" id="btnToggleBasket" onclick="toggleOptionChainBasket()" style="padding:3px 9px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#cbd5e1;font-size:11px;font-weight:700;cursor:pointer;" title="Build multi-leg strategy basket (straddle/strangle/spread)">🧺 Basket: OFF</button>
+            </div>
+            <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
               <label style="font-size:12px;color:#94a3b8;font-weight:600;">Qty (Lots):</label>
               <input id="manualOptLots" type="number" min="1" max="100" value="1"
                 style="width:60px;padding:4px 8px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#f1f5f9;font-size:13px;font-weight:700;text-align:center;">
@@ -670,27 +685,47 @@
               <button onclick="refreshOptionChainLive()" style="padding:4px 10px;border-radius:6px;border:1px solid #334155;background:#1e293b;color:#94a3b8;font-size:12px;cursor:pointer;" title="Refresh live LTP">🔄 Refresh</button>
             </div>
           </div>
-          <table class="option-chain-table">
-            <thead>
-              <tr class="chain-header-top">
-                <th colspan="3" class="th-calls">CALLS (CE)</th>
-                <th class="th-strike">STRIKE</th>
-                <th colspan="3" class="th-puts">PUTS (PE)</th>
-              </tr>
-              <tr class="chain-header-sub">
-                <th class="th-calls">OI</th>
-                <th class="th-calls">Vol</th>
-                <th class="th-calls" style="min-width:100px;">LTP / BUY CE</th>
-                <th class="th-strike">Strike</th>
-                <th class="th-puts" style="min-width:100px;">LTP / BUY PE</th>
-                <th class="th-puts">Vol</th>
-                <th class="th-puts">OI</th>
-              </tr>
-            </thead>
-            <tbody id="optionChainTableBody">
-              <tr><td colspan="7" class="text-center muted">Run analysis or select stock to load option chain...</td></tr>
-            </tbody>
-          </table>
+
+          <!-- Kite Basket Mode Bar (hidden unless Basket Mode ON) -->
+          <div id="optBasketBar" class="hidden" style="margin-bottom:8px;padding:10px;border-radius:8px;border:1px solid rgba(56,189,248,0.35);background:rgba(15,23,42,0.7);display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+            <div id="optBasketLegs" style="font-size:11px;color:#cbd5e1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;">Basket empty — click ▲ BUY or ▼ SELL on any strike to add legs.</div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm btn-secondary" onclick="clearOptionChainBasket()" style="font-size:11px;padding:4px 8px;">Clear</button>
+              <button type="button" class="btn btn-sm btn-primary" onclick="executeOptionChainBasket()" style="font-size:11px;padding:4px 10px;font-weight:700;">🚀 Execute Basket</button>
+            </div>
+          </div>
+
+          <div style="max-height:460px;overflow-y:auto;">
+            <table class="option-chain-table">
+              <thead id="optionChainTableHead">
+                <tr class="chain-header-top">
+                  <th colspan="3" class="th-calls">CALLS (CE)</th>
+                  <th class="th-strike">STRIKE</th>
+                  <th colspan="3" class="th-puts">PUTS (PE)</th>
+                </tr>
+                <tr class="chain-header-sub">
+                  <th class="th-calls">OI</th>
+                  <th class="th-calls">Vol</th>
+                  <th class="th-calls" style="min-width:100px;">LTP / BUY CE</th>
+                  <th class="th-strike">Strike</th>
+                  <th class="th-puts" style="min-width:100px;">LTP / BUY PE</th>
+                  <th class="th-puts">Vol</th>
+                  <th class="th-puts">OI</th>
+                </tr>
+              </thead>
+              <tbody id="optionChainTableBody">
+                <tr><td colspan="7" class="text-center muted">Run analysis or select stock to load option chain...</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Kite Bottom Market Indicators Bar -->
+          <div id="optKiteBottomBar" style="margin-top:10px;padding:8px 12px;border-radius:8px;border:1px solid var(--th-border);display:flex;flex-wrap:wrap;gap:16px;align-items:center;justify-content:space-between;font-size:12px;">
+            <div><span class="muted">PCR:</span> <strong id="optKitePcr">—</strong></div>
+            <div><span class="muted">Max Pain:</span> <strong id="optKiteMaxPain" style="color:#f59e0b;">—</strong></div>
+            <div><span class="muted">ATM IV:</span> <strong id="optKiteAtmIv" style="color:#38bdf8;">—</strong></div>
+            <div><span class="muted">IV Percentile:</span> <strong id="optKiteIvPct" style="color:#a78bfa;">—</strong></div>
+          </div>
         </div>
 
         <!-- Manual Option Order Confirmation Modal -->
@@ -1655,7 +1690,7 @@
       <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;border-bottom:1px solid var(--th-border);">
         <div>
           <h3 style="margin:0;font-size:16px;font-weight:800;">📓 Daily P&amp;L, Trade Log &amp; Review Journal</h3>
-          <div id="journalSubtitle" class="muted" style="font-size:11px;margin-top:2px;">Auto-saved locally &amp; synced to GitHub (`journal/`) at EOD (15:35 IST)</div>
+          <div id="journalSubtitle" class="muted" style="font-size:11px;margin-top:2px;">Auto-saved locally &amp; synced to GitHub (`journal/`) at EOD (15:30 IST)</div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           <select id="journalDateSelect" onchange="loadJournalDate(this.value)" style="padding:4px 8px;border-radius:6px;font-size:12px;font-weight:700;">
@@ -1871,6 +1906,6 @@
     </div>
   </div>
 
-  <script src="/static/dashboard.js?v=6.2"></script>
+  <script src="/static/dashboard.js?v=6.4"></script>
 </body>
 </html>

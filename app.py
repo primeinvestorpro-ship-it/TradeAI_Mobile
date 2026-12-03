@@ -839,6 +839,7 @@ def option_chain_endpoint():
     settings = load_settings()
     req_ticker = (request.args.get("ticker") or "").strip().upper()
     req_expiry = (request.args.get("expiry") or "").strip() or None
+    req_strikes_n = int(request.args.get("strikes_n") or 5)
     ticker = req_ticker or settings.get("ticker", "RELIANCE")
 
     with STATE_LOCK:
@@ -848,6 +849,7 @@ def option_chain_endpoint():
             last_opt
             and last_opt.get("ticker") == ticker
             and (not req_expiry or last_opt.get("nearest_expiry") == req_expiry)
+            and req_strikes_n == 5
             and not request.args.get("force")
         ):
             return jsonify({"ok": True, "option_chain": last_opt})
@@ -863,6 +865,7 @@ def option_chain_endpoint():
             log=_make_log(),
             target_expiry=req_expiry,
             force_live=bool(request.args.get("force")),
+            strikes_n=req_strikes_n,
         )
         if not chain_data:
             return jsonify({"ok": False, "error": f"option chain unavailable for {ticker}"}), 404
@@ -1880,10 +1883,44 @@ def guardian_status_route():
         selected = next((a for a in per_accounts if a["account_id"] == req_acc), per_accounts[0])
         base = dict(selected)
 
+    nifty_spot = None
+    nifty_fut = None
+    try:
+        primary_client = next((_get_guardian_for_account(a.get("id", "primary"))[0] for a in accounts_cfg if _get_guardian_for_account(a.get("id", "primary"))[0] is not None), None)
+        if primary_client is not None:
+            now_ts = time.time()
+            cache = getattr(guardian_status_route, "_nifty_cache", None)
+            if cache and (now_ts - cache["ts"] < 3.0):
+                nifty_spot = cache["spot"]
+                nifty_fut = cache["fut"]
+            else:
+                q_syms = ["NSE:NIFTY 50"]
+                fut_sym = getattr(guardian_status_route, "_fut_sym", None)
+                if not fut_sym and hasattr(futures_engine, "find_nearest_future"):
+                    try:
+                        fut_instr = futures_engine.find_nearest_future(primary_client, "NIFTY")
+                        if fut_instr and fut_instr.get("tradingsymbol"):
+                            fut_sym = f"{fut_instr.get('exchange', 'NFO')}:{fut_instr['tradingsymbol']}"
+                            guardian_status_route._fut_sym = fut_sym
+                    except Exception:
+                        fut_sym = None
+                if fut_sym:
+                    q_syms.append(fut_sym)
+                q_res = primary_client.get_quote(q_syms) or {}
+                if q_res.get("NSE:NIFTY 50", {}).get("last_price"):
+                    nifty_spot = float(q_res["NSE:NIFTY 50"]["last_price"])
+                if fut_sym and q_res.get(fut_sym, {}).get("last_price"):
+                    nifty_fut = float(q_res[fut_sym]["last_price"])
+                guardian_status_route._nifty_cache = {"ts": now_ts, "spot": nifty_spot, "fut": nifty_fut}
+    except Exception:
+        pass
+
     return jsonify({
         "ok": True,
         "logged_in": True,
         **base,
+        "nifty_spot": nifty_spot,
+        "nifty_fut": nifty_fut,
         "accounts": per_accounts,
         "combined": {
             "current_mtm": round(combined_mtm, 2),
@@ -2397,7 +2434,7 @@ def _start_eod_journal_scheduler():
             try:
                 now = datetime.datetime.now()
                 today_str = now.strftime("%Y-%m-%d")
-                if now.weekday() < 5 and (now.hour > 15 or (now.hour == 15 and now.minute >= 35)) and today_str not in _EOD_SYNCED_DATES:
+                if now.weekday() < 5 and (now.hour > 15 or (now.hour == 15 and now.minute >= 30)) and today_str not in _EOD_SYNCED_DATES:
                     entry, sync_res = _capture_today_journal_snapshot(push_github=True)
                     _EOD_SYNCED_DATES.add(today_str)
                     print(f"[journal] EOD auto-saved {today_str} (trades={entry.get('total_trades')}, pnl={entry.get('combined_pnl')}): {sync_res}")

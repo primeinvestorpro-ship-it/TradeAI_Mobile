@@ -150,9 +150,9 @@ function setLoggedIn(val, userName) {
     btnLogin.classList.remove('btn-success');
     btnLogin.classList.add('btn-secondary');
   }
-  btnAnalyze.disabled = !val;
-  btnLong.disabled    = !val;
-  btnShort.disabled   = !val;
+  if (btnAnalyze) btnAnalyze.disabled = !val;
+  if (btnLong)    btnLong.disabled    = !val;
+  if (btnShort)   btnShort.disabled   = !val;
   if (val) startLtpPoller();
   else      stopLtpPoller();
 }
@@ -162,9 +162,9 @@ function setRunning(val) {
   engineDot.className  = 'dot ' + (val ? 'orange' : 'green');
   engineStatus.textContent = val ? 'Running…' : 'Idle';
   btnStop.disabled    = !val;
-  btnAnalyze.disabled = val || !isLoggedIn;
-  btnLong.disabled    = val || !isLoggedIn;
-  btnShort.disabled   = val || !isLoggedIn;
+  if (btnAnalyze) btnAnalyze.disabled = val || !isLoggedIn;
+  if (btnLong)    btnLong.disabled    = val || !isLoggedIn;
+  if (btnShort)   btnShort.disabled   = val || !isLoggedIn;
   if (val) {
     progressBar.classList.remove('hidden');
     stopLtpPoller();
@@ -385,7 +385,105 @@ function renderScoreDashboard(data) {
   applyViewMode(currentViewMode);
 }
 
-/* ── Option Chain renderer (ATM +/- 5 strikes) ─ */
+/* ── Kite-Style Option Chain State & Helpers ─── */
+window._optChainStrikesN = 5;
+window._optChainShowGreeks = false;
+window._optChainBasketMode = false;
+window._optChainBasketLegs = [];
+
+window.switchOptionChainInstrument = function(sym) {
+  const clean = (sym || '').trim().toUpperCase();
+  if (!clean) return;
+  window._currentTicker = clean;
+  if ($('tickerInput')) $('tickerInput').value = clean;
+  if ($('optCustomTickerInput') && $('optCustomTickerInput').value.trim().toUpperCase() !== clean) {
+    $('optCustomTickerInput').value = '';
+  }
+  loadOptionChain(clean);
+};
+
+window.toggleOptionChainScope = function() {
+  window._optChainStrikesN = window._optChainStrikesN === 5 ? 15 : 5;
+  const btn = $('btnToggleChainScope');
+  if (btn) btn.textContent = window._optChainStrikesN === 5 ? '📏 ATM ± 5' : '📏 ATM ± 15 (All)';
+  if ($('optScopeBadge')) $('optScopeBadge').textContent = window._optChainStrikesN === 5 ? 'ATM ± 5' : 'ATM ± 15';
+  refreshOptionChainLive();
+};
+
+window.toggleOptionChainGreeks = function() {
+  window._optChainShowGreeks = !window._optChainShowGreeks;
+  const btn = $('btnToggleGreeks');
+  if (btn) {
+    btn.textContent = `ƒ(x) Greeks: ${window._optChainShowGreeks ? 'ON' : 'OFF'}`;
+    btn.style.borderColor = window._optChainShowGreeks ? '#38bdf8' : '#334155';
+    btn.style.color = window._optChainShowGreeks ? '#38bdf8' : '#cbd5e1';
+  }
+  if (window._lastOptionChainData) renderOptionChain(window._lastOptionChainData);
+};
+
+window.toggleOptionChainBasket = function() {
+  window._optChainBasketMode = !window._optChainBasketMode;
+  const btn = $('btnToggleBasket');
+  const bar = $('optBasketBar');
+  if (btn) {
+    btn.textContent = `🧺 Basket: ${window._optChainBasketMode ? 'ON' : 'OFF'}`;
+    btn.style.borderColor = window._optChainBasketMode ? '#10b981' : '#334155';
+    btn.style.color = window._optChainBasketMode ? '#10b981' : '#cbd5e1';
+  }
+  if (bar) bar.classList.toggle('hidden', !window._optChainBasketMode);
+};
+
+window.clearOptionChainBasket = function() {
+  window._optChainBasketLegs = [];
+  renderOptionChainBasketBar();
+};
+
+function renderOptionChainBasketBar() {
+  const box = $('optBasketLegs');
+  if (!box) return;
+  if (!window._optChainBasketLegs.length) {
+    box.innerHTML = 'Basket empty — click ▲ BUY or ▼ SELL on any strike to add legs.';
+    return;
+  }
+  box.innerHTML = window._optChainBasketLegs.map((l, idx) =>
+    `<span style="padding:3px 8px;border-radius:6px;background:${l.txnType === 'BUY' ? 'rgba(16,185,129,0.2)' : 'rgba(244,63,94,0.2)'};border:1px solid ${l.txnType === 'BUY' ? '#10b981' : '#f43f5e'};font-weight:700;">`
+    + `${l.txnType} ${l.tradingsymbol || (l.ticker + ' ' + l.strike + ' ' + l.optType)} (${l.lots}L)`
+    + ` <button type="button" onclick="window._optChainBasketLegs.splice(${idx},1);renderOptionChainBasketBar();" style="background:none;border:none;color:inherit;cursor:pointer;margin-left:4px;">✕</button></span>`
+  ).join('');
+}
+
+window.executeOptionChainBasket = async function() {
+  if (!window._optChainBasketLegs.length) { alert('Basket is empty.'); return; }
+  const accId = $('manualOptAccount')?.value || 'primary';
+  if (!confirm(`Execute ${window._optChainBasketLegs.length} basket leg(s) on account "${accId}"?`)) return;
+  for (const leg of window._optChainBasketLegs) {
+    await fetch('/api/place_option_order', {
+      method: 'POST',
+      headers: {'Content-Type':'application/json'},
+      body: JSON.stringify({
+        ticker: leg.ticker,
+        option_type: leg.optType,
+        strike: leg.strike,
+        tradingsymbol: leg.tradingsymbol,
+        expiry: leg.expiry,
+        transaction_type: leg.txnType,
+        lots: leg.lots,
+        account_id: accId,
+      }),
+    }).then(r => r.json()).then(d => {
+      addLog(d.ok ? `✓ Basket leg ${leg.txnType} ${leg.tradingsymbol} placed` : `✗ Basket leg failed: ${d.error}`, !d.ok);
+    }).catch(e => addLog(`✗ Basket error: ${e.message}`, true));
+  }
+  window._optChainBasketLegs = [];
+  renderOptionChainBasketBar();
+};
+
+window.scrollToAtmRow = function() {
+  const row = document.querySelector('#optionChainTableBody tr.row-atm');
+  if (row) row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+};
+
+/* ── Option Chain renderer (Kite-style Stock & Index) ─ */
 function renderOptionChain(chainData) {
   if (!chainData || !optionChainCard) return;
   hasOptionData = true;
@@ -393,8 +491,13 @@ function renderOptionChain(chainData) {
   // Metadata
   const sym = chainData.ticker || '—';
   window._currentTicker = chainData.ticker || window._currentTicker;
+  const instSel = $('optInstrumentSelect');
+  if (instSel && Array.from(instSel.options).some(o => o.value === sym)) {
+    instSel.value = sym;
+  }
   renderMarketRegimeBanner(chainData.market_regime, sym);
-  $('optionChainMeta').textContent = `${sym} · ATM Strike: ₹${chainData.atm_strike} · Step: ₹${chainData.strike_interval}`;
+  const dteText = chainData.dte_days != null ? ` · DTE: ${chainData.dte_days}d` : '';
+  $('optionChainMeta').textContent = `${sym} (${chainData.exchange || 'NFO'}) · Spot: ₹${chainData.spot_price != null ? Number(chainData.spot_price).toFixed(2) : '—'} · ATM: ₹${chainData.atm_strike}${dteText}`;
   $('optExpiryBadge').textContent = `Expiry: ${chainData.nearest_expiry || '—'}`;
   const expSel = $('optExpirySelect');
   if (expSel) {
@@ -402,7 +505,7 @@ function renderOptionChain(chainData) {
       ? chainData.available_expiries
       : (chainData.nearest_expiry ? [chainData.nearest_expiry] : []);
     expSel.innerHTML = exps.map((e, idx) =>
-      `<option value="${e}" ${e === chainData.nearest_expiry ? 'selected' : ''}>Exp: ${e}${idx === 0 ? ' (Current)' : ''}</option>`
+      `<option value="${e}" ${e === chainData.nearest_expiry ? 'selected' : ''}>Exp: ${e}${idx === 0 && chainData.dte_days != null ? ` (${chainData.dte_days}d)` : (idx === 0 ? ' (Current)' : '')}</option>`
     ).join('');
   }
   $('optStepBadge').textContent = `Step: ₹${chainData.strike_interval || '—'}`;
@@ -456,10 +559,64 @@ function renderOptionChain(chainData) {
   $('optProbUpBar').style.width = `${(upProb * 100).toFixed(1)}%`;
   $('optProbDownBar').style.width = `${(dnProb * 100).toFixed(1)}%`;
 
-  // 11-Row Option Chain Table with Buy/Sell buttons
-  // Store chain data for reference in order placement
+  // Kite Bottom Indicators Bar (PCR, Max Pain, ATM IV, IV Percentile)
+  if ($('optKitePcr')) $('optKitePcr').textContent = (pcr != null && isFinite(pcr)) ? pcr.toFixed(2) : '—';
+  if ($('optKiteMaxPain')) $('optKiteMaxPain').textContent = chainData.max_pain != null ? `₹${chainData.max_pain}` : '—';
+  if ($('optKiteAtmIv')) $('optKiteAtmIv').textContent = chainData.atm_iv != null ? `${chainData.atm_iv}%` : '—';
+  if ($('optKiteIvPct')) $('optKiteIvPct').textContent = chainData.iv_percentile != null ? `${chainData.iv_percentile}%` : '—';
+
+  // Option Chain Table with Kite OI Bars, Greeks & Buy/Sell
   window._lastOptionChainData = chainData;
+  const thead = $('optionChainTableHead');
   const tbody = $('optionChainTableBody');
+  const showGreeks = !!window._optChainShowGreeks;
+  const colSpan = showGreeks ? 17 : 7;
+
+  if (thead) {
+    if (showGreeks) {
+      thead.innerHTML = `
+        <tr class="chain-header-top">
+          <th colspan="8" class="th-calls">CALLS (CE)</th>
+          <th class="th-strike">STRIKE</th>
+          <th colspan="8" class="th-puts">PUTS (PE)</th>
+        </tr>
+        <tr class="chain-header-sub">
+          <th class="th-calls">OI</th>
+          <th class="th-calls">Vol</th>
+          <th class="th-calls">IV%</th>
+          <th class="th-calls">Δ</th>
+          <th class="th-calls">Θ</th>
+          <th class="th-calls">Γ</th>
+          <th class="th-calls">ν</th>
+          <th class="th-calls" style="min-width:100px;">LTP / CE</th>
+          <th class="th-strike">Strike</th>
+          <th class="th-puts" style="min-width:100px;">LTP / PE</th>
+          <th class="th-puts">ν</th>
+          <th class="th-puts">Γ</th>
+          <th class="th-puts">Θ</th>
+          <th class="th-puts">Δ</th>
+          <th class="th-puts">IV%</th>
+          <th class="th-puts">Vol</th>
+          <th class="th-puts">OI</th>
+        </tr>`;
+    } else {
+      thead.innerHTML = `
+        <tr class="chain-header-top">
+          <th colspan="3" class="th-calls">CALLS (CE)</th>
+          <th class="th-strike">STRIKE</th>
+          <th colspan="3" class="th-puts">PUTS (PE)</th>
+        </tr>
+        <tr class="chain-header-sub">
+          <th class="th-calls">OI</th>
+          <th class="th-calls">Vol</th>
+          <th class="th-calls" style="min-width:100px;">LTP / BUY CE</th>
+          <th class="th-strike">Strike</th>
+          <th class="th-puts" style="min-width:100px;">LTP / BUY PE</th>
+          <th class="th-puts">Vol</th>
+          <th class="th-puts">OI</th>
+        </tr>`;
+    }
+  }
 
   // Preserve selected account when re-rendering option chain
   const accSel = $('manualOptAccount');
@@ -468,6 +625,7 @@ function renderOptionChain(chainData) {
   }
 
   if (chainData.rows && chainData.rows.length) {
+    const maxOi = Math.max(1, ...chainData.rows.map(r => Math.max((r.ce && r.ce.oi) || 0, (r.pe && r.pe.oi) || 0)));
     tbody.innerHTML = chainData.rows.map(r => {
       const isAtm = r.is_atm;
       const isRes = r.is_resistance;
@@ -482,13 +640,18 @@ function renderOptionChain(chainData) {
       if (isRes) strikeLabel += ` <span class="wall-tag wall-tag-res">RES</span>`;
       if (isSup) strikeLabel += ` <span class="wall-tag wall-tag-sup">SUP</span>`;
 
-      const ceOi  = (r.ce && r.ce.oi)     ? Number(r.ce.oi).toLocaleString()     : '0';
+      const ceRawOi = (r.ce && r.ce.oi) ? Number(r.ce.oi) : 0;
+      const peRawOi = (r.pe && r.pe.oi) ? Number(r.pe.oi) : 0;
+      const ceOiPct = Math.min(100, Math.round((ceRawOi / maxOi) * 100));
+      const peOiPct = Math.min(100, Math.round((peRawOi / maxOi) * 100));
+
+      const ceOi  = ceRawOi ? ceRawOi.toLocaleString() : '0';
       const ceVol = (r.ce && r.ce.volume)  ? Number(r.ce.volume).toLocaleString() : '0';
       const ceLtpNum = (r.ce && r.ce.ltp != null) ? Number(r.ce.ltp) : null;
       const ceSym = r.ce ? (r.ce.tradingsymbol || r.ce.symbol || '') : '';
       const ceLtpDisp = ceLtpNum != null ? `₹${ceLtpNum.toFixed(2)}` : '—';
 
-      const peOi  = (r.pe && r.pe.oi)     ? Number(r.pe.oi).toLocaleString()     : '0';
+      const peOi  = peRawOi ? peRawOi.toLocaleString() : '0';
       const peVol = (r.pe && r.pe.volume)  ? Number(r.pe.volume).toLocaleString() : '0';
       const peLtpNum = (r.pe && r.pe.ltp != null) ? Number(r.pe.ltp) : null;
       const peSym = r.pe ? (r.pe.tradingsymbol || r.pe.symbol || '') : '';
@@ -497,7 +660,6 @@ function renderOptionChain(chainData) {
       const expiry = chainData.nearest_expiry || '';
       const ticker = chainData.ticker || '';
 
-      // Encode data into data-* for button handlers
       const ceBuyData  = `'${ticker}','CE',${r.strike},'${ceSym}','${expiry}','BUY'`;
       const ceSellData = `'${ticker}','CE',${r.strike},'${ceSym}','${expiry}','SELL'`;
       const peBuyData  = `'${ticker}','PE',${r.strike},'${peSym}','${expiry}','BUY'`;
@@ -508,10 +670,29 @@ function renderOptionChain(chainData) {
       const peBuyBtn  = `<button class="opt-buy-btn" onclick="openManualOptModal(${peBuyData})">▲ BUY</button>`;
       const peSellBtn = `<button class="opt-sell-btn" onclick="openManualOptModal(${peSellData})">▼ SELL</button>`;
 
+      const ceOiCell = `<td style="background:linear-gradient(to left, rgba(244,63,94,0.22) ${ceOiPct}%, transparent ${ceOiPct}%);">${ceOi}</td>`;
+      const peOiCell = `<td style="background:linear-gradient(to right, rgba(16,185,129,0.22) ${peOiPct}%, transparent ${peOiPct}%);">${peOi}</td>`;
+
+      const gCe = r.ce || {};
+      const gPe = r.pe || {};
+      const ceGreeksCells = showGreeks ? `
+        <td>${gCe.iv != null ? gCe.iv + '%' : '—'}</td>
+        <td>${gCe.delta != null ? gCe.delta : '—'}</td>
+        <td>${gCe.theta != null ? gCe.theta : '—'}</td>
+        <td>${gCe.gamma != null ? gCe.gamma : '—'}</td>
+        <td>${gCe.vega != null ? gCe.vega : '—'}</td>` : '';
+      const peGreeksCells = showGreeks ? `
+        <td>${gPe.vega != null ? gPe.vega : '—'}</td>
+        <td>${gPe.gamma != null ? gPe.gamma : '—'}</td>
+        <td>${gPe.theta != null ? gPe.theta : '—'}</td>
+        <td>${gPe.delta != null ? gPe.delta : '—'}</td>
+        <td>${gPe.iv != null ? gPe.iv + '%' : '—'}</td>` : '';
+
       return `
         <tr class="${rowCls}">
-          <td>${ceOi}</td>
+          ${ceOiCell}
           <td>${ceVol}</td>
+          ${ceGreeksCells}
           <td style="padding:4px 6px;">
             <div style="color:#86efac;font-weight:700;font-size:13px;">${ceLtpDisp}</div>
             <div style="display:flex;gap:3px;margin-top:3px;">${ceBuyBtn}${ceSellBtn}</div>
@@ -521,13 +702,14 @@ function renderOptionChain(chainData) {
             <div style="color:#fca5a5;font-weight:700;font-size:13px;">${peLtpDisp}</div>
             <div style="display:flex;gap:3px;margin-top:3px;">${peBuyBtn}${peSellBtn}</div>
           </td>
+          ${peGreeksCells}
           <td>${peVol}</td>
-          <td>${peOi}</td>
+          ${peOiCell}
         </tr>
       `;
     }).join('');
   } else {
-    tbody.innerHTML = '<tr><td colspan="7" class="text-center muted">No options data available</td></tr>';
+    tbody.innerHTML = `<tr><td colspan="${colSpan}" class="text-center muted">No options data available</td></tr>`;
   }
 
   applyViewMode(currentViewMode);
@@ -538,9 +720,10 @@ function loadOptionChain(ticker) {
   if (optionChainCard) optionChainCard.classList.remove('hidden');
   const tbody = $('optionChainTableBody');
   if (tbody && !hasOptionData) {
-    tbody.innerHTML = '<tr><td colspan="7" class="text-center muted">Loading live 11-strike option chain...</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="text-center muted">Loading live Kite option chain...</td></tr>';
   }
-  fetch(`/api/option_chain?ticker=${encodeURIComponent(ticker)}&force=1`)
+  const sn = window._optChainStrikesN || 5;
+  fetch(`/api/option_chain?ticker=${encodeURIComponent(ticker)}&strikes_n=${sn}&force=1`)
     .then(r => r.json())
     .then(d => {
       if (d.ok && d.option_chain) {
@@ -580,7 +763,8 @@ function refreshOptionChainLive() {
   const sym = (window._currentTicker || ($('tickerInput') ? $('tickerInput').value : '') || '').trim();
   if (!sym) { alert('No ticker selected. Run analysis first.'); return; }
   const exp = ($('optExpirySelect') && $('optExpirySelect').value) ? `&expiry=${encodeURIComponent($('optExpirySelect').value)}` : '';
-  fetch(`/api/option_chain?ticker=${encodeURIComponent(sym)}&force=1${exp}`)
+  const sn = window._optChainStrikesN || 5;
+  fetch(`/api/option_chain?ticker=${encodeURIComponent(sym)}&strikes_n=${sn}&force=1${exp}`)
     .then(r => r.json())
     .then(d => { if (d.ok && d.option_chain) renderOptionChain(d.option_chain); })
     .catch(() => {});
@@ -597,7 +781,8 @@ setInterval(() => {
 window.changeOptionChainExpiry = function(expiryStr) {
   const sym = (window._currentTicker || ($('tickerInput') ? $('tickerInput').value : '') || '').trim();
   if (!sym || !expiryStr) return;
-  fetch(`/api/option_chain?ticker=${encodeURIComponent(sym)}&expiry=${encodeURIComponent(expiryStr)}&force=1`)
+  const sn = window._optChainStrikesN || 5;
+  fetch(`/api/option_chain?ticker=${encodeURIComponent(sym)}&expiry=${encodeURIComponent(expiryStr)}&strikes_n=${sn}&force=1`)
     .then(r => r.json())
     .then(d => { if (d.ok && d.option_chain) renderOptionChain(d.option_chain); })
     .catch(() => {});
@@ -608,6 +793,11 @@ let _pendingManualOpt = null;
 
 function openManualOptModal(ticker, optType, strike, tradingsymbol, expiry, txnType) {
   const lots    = parseInt($('manualOptLots')?.value || '1', 10);
+  if (window._optChainBasketMode) {
+    window._optChainBasketLegs.push({ ticker, optType, strike, tradingsymbol, expiry, txnType, lots });
+    renderOptionChainBasketBar();
+    return;
+  }
   const accId   = $('manualOptAccount')?.value || 'primary';
   const accLabel = $('manualOptAccount')?.selectedOptions?.[0]?.text || accId;
 
@@ -895,9 +1085,10 @@ btnAnalyze.addEventListener('click', () => {
     body: JSON.stringify({ticker}),
   }).catch(() => {});
 
-  // Fetch chart and LTP for this ticker immediately
+  // Fetch chart, LTP, and Kite Option Chain for this ticker immediately
   pollLtp();
   loadSpotChart();
+  loadOptionChain(ticker);
 
   progressMsg.textContent = 'Phase 1: Discovery…';
   fetch('/api/analyze', {
@@ -1004,8 +1195,8 @@ btnManualLogin.addEventListener('click', () => {
   });
 });
 
-/* ── Manual override ─────────────────────────── */
-btnLong.addEventListener('click', () => {
+/* ── Manual override (guarded if removed) ────── */
+if (btnLong) btnLong.addEventListener('click', () => {
   if (!confirm('Enter a LONG futures position manually (skips analysis)?')) return;
   fetch('/api/manual_trade', {
     method: 'POST',
@@ -1016,7 +1207,7 @@ btnLong.addEventListener('click', () => {
   });
 });
 
-btnShort.addEventListener('click', () => {
+if (btnShort) btnShort.addEventListener('click', () => {
   if (!confirm('Enter a SHORT futures position manually (skips analysis)?')) return;
   fetch('/api/manual_trade', {
     method: 'POST',
@@ -3262,11 +3453,22 @@ function renderGuardianState(st) {
     $('gdRiskStatusText').textContent = st.trailing_active ? 'Trailing SL Locked' : ((st.positions && st.positions.length) ? 'Protecting Active' : 'All systems normal');
     $('gdRiskStatusText').style.color = st.trailing_active ? '#10b981' : '#38bdf8';
   }
-  if ($('gdHeroSpotLtp') && $('livePriceBox')) {
-    $('gdHeroSpotLtp').textContent = $('livePriceBox').textContent || '₹—';
+  if ($('gdHeroSpotTicker')) {
+    $('gdHeroSpotTicker').textContent = 'LIVE SPOT · NIFTY 50';
   }
-  if ($('gdHeroSpotTicker') && $('livePriceTicker')) {
-    $('gdHeroSpotTicker').textContent = `LIVE SPOT · ${$('livePriceTicker').textContent || 'NIFTY'}`;
+  if ($('gdHeroSpotLtp')) {
+    if (st.nifty_spot != null && isFinite(Number(st.nifty_spot))) {
+      $('gdHeroSpotLtp').textContent = `₹${Number(st.nifty_spot).toFixed(2)}`;
+    } else if ($('livePriceBox') && $('livePriceTicker') && ($('livePriceTicker').textContent || '').includes('NIFTY')) {
+      $('gdHeroSpotLtp').textContent = $('livePriceBox').textContent || '₹—';
+    }
+  }
+  if ($('gdHeroSpotSub')) {
+    if (st.nifty_fut != null && isFinite(Number(st.nifty_fut))) {
+      $('gdHeroSpotSub').textContent = `FUT: ₹${Number(st.nifty_fut).toFixed(2)} · NSE / BSE`;
+    } else {
+      $('gdHeroSpotSub').textContent = 'NSE / BSE';
+    }
   }
 
   const mtmEl = $('guardianCurrentMtm');
@@ -3773,13 +3975,31 @@ setTimeout(() => {
   }
 
   window.setDashboardTheme = function(themeId) {
+    if (themeId !== 'light-argon') {
+      try { localStorage.setItem('stockedge_last_dark_theme', themeId); } catch (e) {}
+    }
     applyTheme(themeId);
+    const nightBtn = $('btnViewModeNight');
+    const dayBtn = $('btnViewModeDay');
+    if (nightBtn) nightBtn.classList.toggle('active', themeId !== 'light-argon');
+    if (dayBtn) dayBtn.classList.toggle('active', themeId === 'light-argon');
+  };
+
+  window.setViewLightNight = function(mode) {
+    if (mode === 'day') {
+      window.setDashboardTheme('light-argon');
+    } else {
+      let lastDark = 'violet';
+      try { lastDark = localStorage.getItem('stockedge_last_dark_theme') || 'violet'; } catch (e) {}
+      if (lastDark === 'light-argon') lastDark = 'violet';
+      window.setDashboardTheme(lastDark);
+    }
   };
 
   const saved = (function () {
     try { return localStorage.getItem(THEME_KEY) || 'violet'; } catch (e) { return 'violet'; }
   })();
-  applyTheme(saved);
+  window.setDashboardTheme(saved);
 
   const btnProfile = $('btnProfileMenu');
   const menu = $('profileThemeMenu');
@@ -3871,10 +4091,6 @@ document.addEventListener('click', (e) => {
   if (bdd && !bdd.classList.contains('hidden') && !e.target.closest('#bellMenuWrap')) {
     bdd.classList.add('hidden');
   }
-  const fdd = $('quickFiltersDropdown');
-  if (fdd && !fdd.classList.contains('hidden') && !e.target.closest('#quickFiltersWrap')) {
-    fdd.classList.add('hidden');
-  }
 });
 
 if (typeof socket !== 'undefined' && socket) {
@@ -3896,31 +4112,7 @@ if (typeof socket !== 'undefined' && socket) {
   });
 }
 
-// ── Quick Filters Popover ────────────────────────────────────────────────────
-window.toggleQuickFilters = function(e) {
-  if (e) e.stopPropagation();
-  const fdd = $('quickFiltersDropdown');
-  if (fdd) fdd.classList.toggle('hidden');
-};
-
-window.applyQuickSignalFilter = function(mode) {
-  window._quickSignalFilter = mode || 'ALL';
-  document.querySelectorAll('[data-sig-filter]').forEach(btn => {
-    const active = btn.dataset.sigFilter === window._quickSignalFilter;
-    btn.className = `btn btn-sm ${active ? 'btn-primary' : 'btn-secondary'}`;
-  });
-  // Filter visible scanner table rows if present
-  document.querySelectorAll('#scannerTableBody tr, #dualScannerTableBody tr').forEach(tr => {
-    const txt = (tr.textContent || '').toUpperCase();
-    if (window._quickSignalFilter === 'ALL') tr.style.display = '';
-    else if (window._quickSignalFilter === 'BULL') tr.style.display = (txt.includes('BULL') || txt.includes('LONG') || txt.includes('BUY') || txt.includes('CALL')) ? '' : 'none';
-    else if (window._quickSignalFilter === 'BEAR') tr.style.display = (txt.includes('BEAR') || txt.includes('SHORT') || txt.includes('SELL') || txt.includes('PUT')) ? '' : 'none';
-  });
-  const btn = $('btnQuickFilters');
-  if (btn) btn.textContent = mode === 'ALL' ? 'Filters ▾' : `Filters: ${mode} ▾`;
-};
-
-// ── Manual Override: All Strikes & Signals Modal ─────────────────────────────
+// ── All Strikes & Signals Modal ──────────────────────────────────────────────
 let _allStrikesPayload = null;
 
 window.openAllStrikesModal = function() {
@@ -4461,10 +4653,16 @@ window.loadAtmEdgeCard = async function() {
 
 function renderAtmEdgeCard(e) {
   const dec = e.decision || {};
+  const isPaused = !!(e.filters && e.filters.time_cutoff && e.filters.time_cutoff.violated);
   const badge = $('atmEdgeDecisionBadge');
   if (badge) {
-    badge.textContent = dec.buy_today ? `✅ ${dec.choice}` : `⛔ ${dec.choice}`;
-    badge.className = `badge ${dec.buy_today ? 'badge-bull' : 'badge-bear'}`;
+    if (isPaused) {
+      badge.textContent = `⏸️ ${e.filters.time_cutoff.cutoff || 'PAUSED'}`;
+      badge.className = 'badge badge-neutral';
+    } else {
+      badge.textContent = dec.buy_today ? `✅ ${dec.choice}` : `⛔ ${dec.choice}`;
+      badge.className = `badge ${dec.buy_today ? 'badge-bull' : 'badge-bear'}`;
+    }
   }
   if ($('atmEdgeMeta')) {
     $('atmEdgeMeta').textContent = `Spot: ₹${e.spot_price} | ATM: ${e.atm_strike} | Exp: ${e.nearest_expiry} | VIX: ${e.india_vix} | Mid IV: ${e.iv_now_pct}% | Straddle: ₹${e.atm_straddle_price}`;
@@ -4576,9 +4774,17 @@ if (typeof socket !== 'undefined' && socket) {
   });
 }
 
-// Background ATM Edge check every 60s during market hours
+function isAtmEdgeWindowIST() {
+  const ist = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+  const day = ist.getDay();
+  if (day === 0 || day === 6) return false;
+  const mins = ist.getHours() * 60 + ist.getMinutes();
+  return (mins >= 9 * 60 + 30 && mins <= 11 * 60) || (mins >= 13 * 60 + 15 && mins <= 14 * 60 + 30);
+}
+
+// Background ATM Edge check every 60s ONLY during 09:30–11:00 & 13:15–14:30 IST (paused in between)
 setInterval(() => {
-  if (typeof isMarketOpenIST === 'function' && isMarketOpenIST()) {
+  if (isAtmEdgeWindowIST()) {
     fetch('/api/atm_edge?ticker=NIFTY')
       .then(r => r.json())
       .then(d => {
@@ -4588,6 +4794,12 @@ setInterval(() => {
         }
       })
       .catch(() => {});
+  } else if (!$('atmEdgeCard')?.classList.contains('hidden') && $('atmEdgeDecisionBadge')) {
+    const ist = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata' }));
+    const mins = ist.getHours() * 60 + ist.getMinutes();
+    const isMidPause = mins > 11 * 60 && mins < 13 * 60 + 15;
+    $('atmEdgeDecisionBadge').textContent = isMidPause ? '⏸️ PAUSED (11:00–13:15 IST)' : '⏸️ PAUSED (09:30–11:00 & 13:15–14:30)';
+    $('atmEdgeDecisionBadge').className = 'badge badge-neutral';
   }
 }, 60000);
 

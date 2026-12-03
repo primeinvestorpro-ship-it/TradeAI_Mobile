@@ -561,7 +561,7 @@ def compute_market_regime(
     }
 
 
-def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, settings: dict = None, log=print, target_expiry: str = None, force_live: bool = False) -> dict:
+def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, settings: dict = None, log=print, target_expiry: str = None, force_live: bool = False, strikes_n: int = 5) -> dict:
     """
     Fetches the NFO/BFO option chain for ticker (stock or index, including SENSEX/BANKEX),
     determines strike interval, ATM strike, and 11 strikes (ATM +/- 5 strikes).
@@ -612,7 +612,8 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
     try:
         strike_interval = option_signal.get_strike_interval(sorted_strikes)
         atm_strike = option_signal.get_atm_strike(spot_price, strike_interval)
-        target_strikes = option_signal.get_strikes_around_atm(atm_strike, strike_interval, n=5)
+        n_half = max(5, min(25, int(strikes_n or 5)))
+        target_strikes = option_signal.get_strikes_around_atm(atm_strike, strike_interval, n=n_half)
     except Exception as exc:  # noqa: BLE001
         log(f"[engine] Strike interval/ATM calculation failed for {ticker}: {exc!r}")
         return None
@@ -727,8 +728,28 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
     pe_ltp = strike_ltp_data.get(atm_strike, {}).get("PE")
     premium_result = option_signal.compute_premiums(ce_ltp, pe_ltp, profit_margin_factor=profit_margin_factor)
 
+    # Kite Option Chain extras: DTE, Black-76 IV & Greeks per strike, Max Pain, ATM IV
+    dte_days = 1
+    T_years = 1.0 / 365.0
+    try:
+        exp_dt = nearest_expiry if isinstance(nearest_expiry, datetime.date) else datetime.date.fromisoformat(str(nearest_expiry)[:10])
+        today_dt = datetime.date.today()
+        dte_days = max(0, (exp_dt - today_dt).days)
+        now_dt = datetime.datetime.now()
+        exp_close = datetime.datetime.combine(exp_dt, datetime.time(15, 30))
+        T_years = max(30.0 / (365.0 * 24.0 * 60.0), (exp_close - now_dt).total_seconds() / (365.0 * 24.0 * 3600.0))
+    except Exception:
+        pass
+
+    try:
+        import atm_edge_engine as _ae
+    except Exception:
+        _ae = None
+
     rows = []
     lot_size = next((int(i.get("lot_size") or 1) for i in chain if i.get("lot_size")), 1)
+    atm_ce_iv = None
+    atm_pe_iv = None
     for s in target_strikes:
         ce_oi = strike_oi_data.get(s, {}).get("CE", 0)
         ce_vol = strike_vol_data.get(s, {}).get("CE", 0)
@@ -738,14 +759,69 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
         pe_vol = strike_vol_data.get(s, {}).get("PE", 0)
         pe_price = strike_ltp_data.get(s, {}).get("PE", 0.0)
         pe_instr = instruments_by_strike.get(s, {}).get("PE") or {}
+
+        ce_greeks = {"iv": None, "delta": None, "theta": None, "gamma": None, "vega": None}
+        pe_greeks = {"iv": None, "delta": None, "theta": None, "gamma": None, "vega": None}
+        if _ae is not None and spot_price > 0:
+            try:
+                if ce_price and ce_price > 0:
+                    iv_c = _ae._implied_vol_black76(spot_price, s, T_years, ce_price, "CE")
+                    gc = _ae._black76_greeks(spot_price, s, T_years, iv_c, "CE")
+                    ce_greeks = {
+                        "iv": round(iv_c * 100.0, 2),
+                        "delta": round(gc["delta"], 3),
+                        "theta": round(gc["theta_per_day"], 2),
+                        "gamma": round(gc["gamma"], 5),
+                        "vega": round(gc["vega_per_1pct"], 2),
+                    }
+                    if s == atm_strike:
+                        atm_ce_iv = ce_greeks["iv"]
+                if pe_price and pe_price > 0:
+                    iv_p = _ae._implied_vol_black76(spot_price, s, T_years, pe_price, "PE")
+                    gp = _ae._black76_greeks(spot_price, s, T_years, iv_p, "PE")
+                    pe_greeks = {
+                        "iv": round(iv_p * 100.0, 2),
+                        "delta": round(gp["delta"], 3),
+                        "theta": round(gp["theta_per_day"], 2),
+                        "gamma": round(gp["gamma"], 5),
+                        "vega": round(gp["vega_per_1pct"], 2),
+                    }
+                    if s == atm_strike:
+                        atm_pe_iv = pe_greeks["iv"]
+            except Exception:
+                pass
+
         rows.append({
             "strike": s,
             "is_atm": (s == atm_strike),
             "is_resistance": (s == res_strike),
             "is_support": (s == sup_strike),
-            "ce": {"oi": ce_oi, "volume": ce_vol, "ltp": ce_price, "tradingsymbol": ce_instr.get("tradingsymbol", "")},
-            "pe": {"oi": pe_oi, "volume": pe_vol, "ltp": pe_price, "tradingsymbol": pe_instr.get("tradingsymbol", "")},
+            "ce": {"oi": ce_oi, "volume": ce_vol, "ltp": ce_price, "tradingsymbol": ce_instr.get("tradingsymbol", ""), **ce_greeks},
+            "pe": {"oi": pe_oi, "volume": pe_vol, "ltp": pe_price, "tradingsymbol": pe_instr.get("tradingsymbol", ""), **pe_greeks},
         })
+
+    # Max Pain calculation across target_strikes
+    max_pain_strike = atm_strike
+    try:
+        min_pain = None
+        for cand in target_strikes:
+            pain = 0.0
+            for s in target_strikes:
+                ce_oi_s = strike_oi_data.get(s, {}).get("CE", 0)
+                pe_oi_s = strike_oi_data.get(s, {}).get("PE", 0)
+                if cand > s:
+                    pain += (cand - s) * ce_oi_s
+                elif cand < s:
+                    pain += (s - cand) * pe_oi_s
+            if min_pain is None or pain < min_pain:
+                min_pain = pain
+                max_pain_strike = cand
+    except Exception:
+        max_pain_strike = atm_strike
+
+    atm_iv_vals = [v for v in (atm_ce_iv, atm_pe_iv) if v is not None]
+    atm_iv = round(sum(atm_iv_vals) / len(atm_iv_vals), 2) if atm_iv_vals else None
+    iv_percentile = round(max(5.0, min(98.0, ((atm_iv - 9.0) / 18.0) * 100.0)), 1) if atm_iv is not None else None
 
     spot_candles = None
     if not hasattr(build_option_chain_data, "_candles_cache"):
@@ -784,9 +860,13 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
         "derivative_name": deriv_name,
         "lot_size": lot_size,
         "nearest_expiry": str(nearest_expiry),
+        "dte_days": dte_days,
         "available_expiries": [str(e) for e in available_expiries],
         "strike_interval": strike_interval,
         "atm_strike": atm_strike,
+        "max_pain": max_pain_strike,
+        "atm_iv": atm_iv,
+        "iv_percentile": iv_percentile,
         "spot_price": spot_price,
         "pcr": oi_result["pcr"],
         "weighted_pcr": oi_result["weighted_pcr"],

@@ -20,6 +20,26 @@ _SQRT_2PI = math.sqrt(2.0 * math.pi)
 _SNAPSHOTS: Dict[str, List[Dict[str, Any]]] = {}
 
 
+def is_atm_edge_monitoring_window(now_dt: Optional[datetime.datetime] = None) -> Tuple[bool, str]:
+    """
+    NIFTY 50 Intraday ATM Option Buying Edge Engine active windows (IST, Mon-Fri):
+      - Morning:   09:30 to 11:00 IST
+      - Mid-day:   11:00 to 13:15 IST -> PAUSED
+      - Afternoon: 13:15 to 14:30 IST
+    """
+    dt = now_dt or datetime.datetime.now()
+    if dt.weekday() >= 5:
+        return False, "PAUSED · Weekend (Monitors 09:30–11:00 & 13:15–14:30 IST)"
+    hhmm = (dt.hour, dt.minute)
+    if (9, 30) <= hhmm <= (11, 0):
+        return True, "ACTIVE · Morning Window (09:30–11:00 IST)"
+    if (13, 15) <= hhmm <= (14, 30):
+        return True, "ACTIVE · Afternoon Window (13:15–14:30 IST)"
+    if (11, 0) < hhmm < (13, 15):
+        return False, "PAUSED · Mid-day Pause (11:00–13:15 IST)"
+    return False, "PAUSED · Outside 09:30–11:00 & 13:15–14:30 IST"
+
+
 def _norm_cdf(x: float) -> float:
     return 0.5 * (1.0 + math.erf(x / math.sqrt(2.0)))
 
@@ -181,9 +201,8 @@ def evaluate_atm_edge(
     # E) Microstructure Filter
     cond_e = spread_tightened and (total_vol > 50000 or vol_rate > 0)
 
-    cutoff_dt = datetime.datetime.combine(today_dt, datetime.time(last_entry_hhmm[0], last_entry_hhmm[1]))
-    market_open_dt = datetime.datetime.combine(today_dt, datetime.time(9, 15))
-    time_cutoff_violated = (now_dt > cutoff_dt) or (now_dt < market_open_dt) or (now_dt.weekday() >= 5)
+    in_window, window_status = is_atm_edge_monitoring_window(now_dt)
+    time_cutoff_violated = not in_window
 
     filters = {
         "A_iv_velocity": {"pass": cond_a, "value": f"ΔIV={delta_iv:+.2f}% ({iv_velocity:+.2f}%/15m)"},
@@ -191,7 +210,7 @@ def evaluate_atm_edge(
         "C_oi_micro": {"pass": cond_c, "value": f"OI_rate={oi_change_rate:+.2f}% | Vol+={vol_rate:.1f}%"},
         "D_gamma_amp": {"pass": cond_d, "value": f"Gamma={atm_gamma:.5f} (med {gamma_median:.5f})"},
         "E_microstructure": {"pass": cond_e, "value": f"Spread={avg_spread:.2f}%"},
-        "time_cutoff": {"violated": time_cutoff_violated, "cutoff": f"{last_entry_hhmm[0]:02d}:{last_entry_hhmm[1]:02d} IST"},
+        "time_cutoff": {"violated": time_cutoff_violated, "paused": time_cutoff_violated, "cutoff": window_status},
     }
     passed_count = sum(1 for k in ("A_iv_velocity", "B_straddle_math", "C_oi_micro", "D_gamma_amp", "E_microstructure") if filters[k]["pass"])
 
@@ -297,7 +316,7 @@ def evaluate_atm_edge(
             "buy_today": should_buy,
             "choice": choice,
             "strike": f"{int(atm_strike)} {'CE/PE' if 'STRADDLE' in choice else ('CE' if 'CALL' in choice else ('PE' if 'PUT' in choice else '—'))}",
-            "entry_window": "09:30–14:00 IST" if not time_cutoff_violated else "CLOSED (>14:00 IST / After Hours)",
+            "entry_window": window_status,
             "max_hold_min": 45,
             "size_rule": "1.5% risk capital (2–4 lots)" if should_buy else "0% (Stand Aside)",
             "stop_rule": f"Hard SL -15% or {theta_15m_leg_pts * 2:.1f} pts | Trail @ +20%",
