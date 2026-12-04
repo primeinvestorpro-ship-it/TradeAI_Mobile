@@ -625,30 +625,152 @@ def _fii_dii_snapshot() -> Dict[str, Any]:
 
 
 # ---------------------------------------------------------------------------
-# Alerts
+# Alerts (LiveMint Global & Indian Volatility News — Today & Yesterday)
 # ---------------------------------------------------------------------------
 
+_LIVEMINT_CACHE: Dict[str, Any] = {"ts": 0.0, "items": []}
+_LIVEMINT_FEEDS = (
+    "https://www.livemint.com/rss/markets",
+    "https://www.livemint.com/rss/economy",
+    "https://www.livemint.com/rss/news",
+)
+
+_VOL_KEYWORDS = {
+    "RBI / Fed": (
+        "rbi", "repo rate", "mpc", "monetary policy", "rate cut", "rate hike",
+        "crr", "slr", "liquidity", "fed", "fomc", "powell", "federal reserve",
+        "central bank", "treasury", "bond yield", "cpi", "inflation", "gdp",
+        "payroll", "ecb", "boj", "interest rate", "malhotra",
+    ),
+    "War / Global": (
+        "war", "missile", "strike", "conflict", "geopolit", "sanction", "tariff",
+        "trade war", "trump", "middle east", "russia", "ukraine", "israel", "iran",
+        "red sea", "ceasefire", "dow", "nasdaq", "s&p", "wall street", "nikkei",
+        "hang seng", "global market", "asian market", "us market", "european market",
+    ),
+    "Gold / Crude": (
+        "gold", "silver", "crude", "brent", "oil price", "opec", "mcx",
+        "bullion", "dollar index", "rupee", "usdinr", "inr", "commodity",
+    ),
+    "India Market": (
+        "nifty", "sensex", "bank nifty", "banknifty", "india vix", "vix",
+        "volatility", "crash", "selloff", "sell-off", "rally", "fii", "dii",
+        "expiry", "f&o", "gift nifty", "sebi", "dalal street", "stock market",
+    ),
+}
+
+_HIGH_VOL_TRIGGERS = (
+    "rbi", "repo", "mpc", "fed", "fomc", "powell", "war", "missile", "strike",
+    "tariff", "crash", "selloff", "sell-off", "vix", "volatility", "inflation",
+    "cpi", "crude", "gold", "rate cut", "rate hike", "emergency", "crisis",
+)
+
+
+def _classify_livemint_item(title: str, desc: str) -> Optional[Tuple[str, bool]]:
+    blob = f"{title} {desc}".lower()
+    matched_cat = None
+    for cat, kws in _VOL_KEYWORDS.items():
+        if any(kw in blob for kw in kws):
+            matched_cat = cat
+            break
+    if not matched_cat:
+        return None
+    is_high = any(hw in blob for hw in _HIGH_VOL_TRIGGERS)
+    return matched_cat, is_high
+
+
+def _fetch_livemint_volatility_news(force: bool = False) -> List[Dict[str, Any]]:
+    import email.utils
+    import re
+    import xml.etree.ElementTree as ET
+    import requests
+
+    now_ts = time.time()
+    if not force and _LIVEMINT_CACHE["items"] and (now_ts - _LIVEMINT_CACHE["ts"] < 180.0):
+        return list(_LIVEMINT_CACHE["items"])
+
+    ist_offset = _dt.timedelta(hours=5, minutes=30)
+    ist_now = _dt.datetime.utcnow() + ist_offset
+    today_ist = ist_now.date()
+    yesterday_ist = today_ist - _dt.timedelta(days=1)
+
+    seen_titles = set()
+    items: List[Dict[str, Any]] = []
+
+    for url in _LIVEMINT_FEEDS:
+        try:
+            resp = requests.get(url, headers={"User-Agent": "Mozilla/5.0 (TradeAiPro/1.0)"}, timeout=6)
+            if resp.status_code != 200 or not resp.text:
+                continue
+            root = ET.fromstring(resp.text)
+            for node in root.findall(".//item"):
+                title = (node.findtext("title") or "").strip()
+                link = (node.findtext("link") or "").strip()
+                pub_raw = (node.findtext("pubDate") or "").strip()
+                desc_raw = (node.findtext("description") or "").strip()
+                desc = re.sub(r"<[^>]+>", " ", desc_raw)
+                desc = re.sub(r"\s+", " ", desc).strip()
+                if not title or not pub_raw:
+                    continue
+
+                norm = re.sub(r"[^a-z0-9]+", "", title.lower())[:64]
+                if norm in seen_titles:
+                    continue
+
+                try:
+                    dt_parsed = email.utils.parsedate_to_datetime(pub_raw)
+                    if dt_parsed.tzinfo is not None:
+                        dt_utc = dt_parsed.astimezone(_dt.timezone.utc).replace(tzinfo=None)
+                    else:
+                        dt_utc = dt_parsed
+                    dt_ist = dt_utc + ist_offset
+                except Exception:
+                    continue
+
+                pub_date = dt_ist.date()
+                if pub_date not in (today_ist, yesterday_ist):
+                    continue
+
+                cls = _classify_livemint_item(title, desc)
+                if not cls:
+                    continue
+                category, is_high = cls
+                seen_titles.add(norm)
+                day_tag = "TODAY" if pub_date == today_ist else "YESTERDAY"
+                items.append({
+                    "symbol": category,
+                    "metric": "HIGH VOLATILITY" if is_high else "MARKET CUE",
+                    "category": category,
+                    "tone": "negative" if is_high else "positive",
+                    "status": "high" if is_high else "normal",
+                    "title": title,
+                    "message": title,
+                    "summary": desc[:160] + ("…" if len(desc) > 160 else ""),
+                    "link": link,
+                    "day_tag": day_tag,
+                    "time": f"{day_tag} · {dt_ist.strftime('%H:%M IST')}",
+                    "pub_ts": dt_ist.timestamp(),
+                    "source": "LiveMint RSS",
+                })
+        except Exception:
+            continue
+
+    items.sort(key=lambda x: (0 if x.get("status") == "high" else 1, -(x.get("pub_ts") or 0.0)))
+    items = items[:30]
+    _LIVEMINT_CACHE["ts"] = now_ts
+    _LIVEMINT_CACHE["items"] = items
+    return items
+
+
 def _alerts_snapshot(ticker: str, thresholds: Dict[str, Any]) -> Dict[str, Any]:
-    market = _market_snapshot()
-    breadth = _breadth_snapshot()
-    chain = _chain_snapshot(ticker, None, 10, False)
-    feed_age = None
-    if chain.get("ok"):
-        feed_age = time.time() - float((chain.get("pro") or {}).get("as_of_ts") or time.time())
-    alerts = pa.evaluate_alerts(
-        indices=market.get("indices") or [],
-        chain=chain if chain.get("ok") else None,
-        breadth=breadth if breadth.get("ok") else None,
-        thresholds=thresholds,
-        feed_age_seconds=feed_age,
-    )
+    alerts = _fetch_livemint_volatility_news()
     return {
         "ok": True,
         "alerts": alerts,
         "thresholds": thresholds,
         "as_of": _iso_now(),
         "market_open": _is_market_open(),
-        "source": "TradeAi Pro alert engine",
+        "source": "LiveMint RSS (Global & Indian Volatility · Today & Yesterday)",
     }
 
 

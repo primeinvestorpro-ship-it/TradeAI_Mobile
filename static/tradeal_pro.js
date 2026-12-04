@@ -1359,24 +1359,23 @@
     var list = $("#alertList");
     var filtered = S.alerts.filter(function (a) {
       if (S.alertFilter === "all") return true;
-      if (S.alertFilter === "Price") return /price/i.test(a.category || "");
-      if (S.alertFilter === "OI") return /oi/i.test(a.category || "");
-      if (S.alertFilter === "IV") return /iv/i.test(a.category || "");
-      if (S.alertFilter === "Data") return /data/i.test(a.category || "");
-      return true;
+      return String(a.category || "").toLowerCase() === String(S.alertFilter || "").toLowerCase();
     });
     if (list) {
       list.innerHTML = filtered.length ? filtered.map(function (a) {
-        var negative = a.tone === "negative" || a.status === "stale";
-        var icon = a.status === "stale" ? "!" : negative ? "↓" : "↑";
-        return '<div class="tp-alert-row ' + (negative ? "negative" : "") + '">' +
-          '<span class="tp-alert-icon">' + icon + "</span>" +
-          '<div class="tp-alert-copy"><strong>' + esc(a.symbol || "—") + " · " + esc(a.metric || "") + "</strong>" +
-          "<span>" + esc(a.message || "") + "</span></div>" +
-          '<span class="tp-alert-time">' + esc(a.time || "") + "</span></div>";
-      }).join("") : '<div class="tp-empty-inline">No alert thresholds are currently crossed.</div>';
+        var isHigh = a.status === "high" || a.tone === "negative";
+        var icon = isHigh ? "🔴" : "🟡";
+        var titleHtml = a.link
+          ? '<a href="' + esc(a.link) + '" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;border-bottom:1px dotted rgba(148,163,184,0.4);">' + esc(a.message || a.title || "") + " ↗</a>"
+          : esc(a.message || a.title || "");
+        return '<div class="tp-alert-row ' + (isHigh ? "negative" : "") + '">' +
+          '<span class="tp-alert-icon" style="font-size:11px;">' + icon + "</span>" +
+          '<div class="tp-alert-copy"><strong>' + esc(a.category || a.symbol || "MACRO") + " · " + esc(a.metric || "MARKET CUE") + "</strong>" +
+          '<span style="display:block;line-height:1.35;">' + titleHtml + "</span></div>" +
+          '<span class="tp-alert-time" style="white-space:nowrap;">' + esc(a.time || "") + "</span></div>";
+      }).join("") : '<div class="tp-empty-inline">No LiveMint Global/India volatility news for Today or Yesterday in this category.</div>';
     }
-    setText("alertAsOf", data.as_of ? "As of " + timeOnly(data.as_of) : "—");
+    setText("alertAsOf", data.as_of ? "LiveMint · " + timeOnly(data.as_of) : "—");
     var badge = $("#tpBellBadge");
     if (badge) {
       badge.textContent = String(S.alerts.length);

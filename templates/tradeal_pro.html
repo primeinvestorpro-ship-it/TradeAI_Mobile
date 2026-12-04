@@ -688,18 +688,18 @@
 
         <article class="tp-card tp-alerts-card" id="alerts-center">
           <header class="tp-card-head">
-            <div class="tp-card-title"><span class="tp-title-icon tp-title-amber">🔔</span><div><h2>Alerts</h2><p>Informational thresholds</p></div></div>
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-amber">📰</span><div><h2>LiveMint Volatility &amp; Macro Alerts</h2><p>RBI · Fed · War · Gold/Crude · India (Today &amp; Yesterday)</p></div></div>
             <button class="tp-text-btn" id="alertsConfigBtn">Configure</button>
           </header>
           <div class="tp-alert-tabs" id="alertTabs">
-            <button class="active" data-alert-filter="all">All</button>
-            <button data-alert-filter="Price">Price</button>
-            <button data-alert-filter="OI">OI</button>
-            <button data-alert-filter="IV">IV</button>
-            <button data-alert-filter="Data">Feed</button>
+            <button class="active" data-alert-filter="all">All Macro</button>
+            <button data-alert-filter="RBI / Fed">RBI / Fed</button>
+            <button data-alert-filter="War / Global">War / Global</button>
+            <button data-alert-filter="Gold / Crude">Gold / Crude</button>
+            <button data-alert-filter="India Market">India Mkt</button>
           </div>
           <div class="tp-alert-list" id="alertList">
-            <div class="tp-empty-inline">Alerts evaluate after a market snapshot is available.</div>
+            <div class="tp-empty-inline">Fetching LiveMint volatility &amp; macro news (Today &amp; Yesterday)…</div>
           </div>
           <div class="tp-alert-foot"><span id="alertAsOf">—</span><button class="tp-text-btn" id="alertsRefresh">Refresh</button></div>
         </article>
@@ -931,6 +931,6 @@
   </script>
   <script src="/static/lightweight-charts.standalone.production.js"></script>
   <script src="/static/socket.io.min.js"></script>
-  <script src="/static/tradeal_pro.js?v=2.4" defer></script>
+  <script src="/static/tradeal_pro.js?v=2.5" defer></script>
 </body>
 </html>
