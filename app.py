@@ -314,12 +314,13 @@ class Port5000BridgeHandler(http.server.BaseHTTPRequestHandler):
             print(f"[port-5000-bridge] received request_token={token[:8]}... from Kite redirect!")
             try:
                 _exchange_and_set_token(token)
+                # Strip consumed request_token so port 5050 does not re-exchange it as primary
+                target = f"http://127.0.0.1:{PORT}/"
             except Exception as exc:
                 print(f"[port-5000-bridge] token exchange failed: {exc}")
-
-        target = f"http://127.0.0.1:{PORT}{parsed.path}"
-        if parsed.query:
-            target += f"?{parsed.query}"
+                target = f"http://127.0.0.1:{PORT}{parsed.path}" + (f"?{parsed.query}" if parsed.query else "")
+        else:
+            target = f"http://127.0.0.1:{PORT}{parsed.path}" + (f"?{parsed.query}" if parsed.query else "")
 
         self.send_response(302)
         self.send_header("Location", target)

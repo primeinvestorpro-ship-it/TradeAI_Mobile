@@ -1882,6 +1882,15 @@
     var accounts = (S.accounts && S.accounts.accounts) || [];
     var acc = accounts[idx];
     if (!acc) {
+      if (idx === 0) { window.tpLoginAccountById("primary"); return; }
+      if (idx === 1) {
+        fetch("/api/accounts").then(function (r) { return r.json(); }).then(function (d) {
+          var list = (d && d.accounts) || [];
+          if (list[1]) window.tpLoginAccountById(list[1].id);
+          else window.tpOpenAddAccountModal();
+        }).catch(function () { window.tpOpenAddAccountModal(); });
+        return;
+      }
       window.tpOpenAddAccountModal();
       return;
     }
