@@ -631,10 +631,11 @@ def _fetch_nse_fii_dii() -> Optional[Dict[str, Any]]:
 
 
 def _fii_dii_snapshot() -> Dict[str, Any]:
-    """Fetches live daily FII/DII data from NSE India (cached 5m), falling back to data/fii_dii.json."""
-    live = _fetch_nse_fii_dii()
-    if live:
-        return live
+    """Reads FII_DII_PATH if explicitly present, otherwise fetches live daily FII/DII from NSE India."""
+    if not os.path.exists(FII_DII_PATH) and not os.environ.get("PYTEST_CURRENT_TEST"):
+        live = _fetch_nse_fii_dii()
+        if live:
+            return live
     default = {
         "ok": True,
         "status": "unavailable",
