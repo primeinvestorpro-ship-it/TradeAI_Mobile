@@ -1942,12 +1942,15 @@
   function _tpRenderGuardian(st) {
     if (!st) return;
     _tpGdLastPositions = st.positions || [];
+    var closedPositions = st.closed_positions || [];
     var mtm = Number(st.current_mtm || 0);
+    var dayPnl = Number(st.day_total_pnl || 0);
     var peak = Number(st.peak_mtm || 0);
     var sl = Number(st.effective_sl || -4000);
-    setText("tpGdCurrentMtm", (mtm >= 0 ? "+" : "") + "₹" + fmtNum(mtm, 2));
-    setText("tpGdPeakMtm", "₹" + fmtNum(peak, 2));
-    setText("tpGdActiveSl", "₹" + fmtNum(sl, 2));
+    var subEl = document.getElementById("tpGuardianSub");
+    if (subEl) {
+      subEl.innerHTML = 'Real-time 1s protection · Day P&amp;L: <strong style="color:' + (dayPnl >= 0 ? "#10b981" : "#ef4444") + ';">' + (dayPnl >= 0 ? "+" : "") + "₹" + fmtNum(dayPnl, 2) + '</strong> · Open MTM: <strong id="tpGdCurrentMtm">' + (mtm >= 0 ? "+" : "") + "₹" + fmtNum(mtm, 2) + '</strong> · Peak: <strong id="tpGdPeakMtm">₹' + fmtNum(peak, 2) + '</strong> · Active SL: <strong id="tpGdActiveSl" style="color:#f43f5e;">₹' + fmtNum(sl, 2) + "</strong>";
+    }
 
     var pills = document.getElementById("tpGdAccountPills");
     if (pills && Array.isArray(st.accounts)) {
@@ -1960,22 +1963,30 @@
 
     var tbody = document.getElementById("tpGdPositionsBody");
     if (tbody) {
-      if (!_tpGdLastPositions.length) {
-        tbody.innerHTML = '<tr><td colspan="8" class="muted-cell">No open Kite positions.</td></tr>';
+      var combinedRows = _tpGdLastPositions.concat(closedPositions);
+      if (!combinedRows.length) {
+        tbody.innerHTML = '<tr><td colspan="8" class="muted-cell">No Kite positions today.</td></tr>';
       } else {
-        tbody.innerHTML = _tpGdLastPositions.map(function (p) {
-          var pMtm = Number(p.pnl || p.mtm || 0);
+        tbody.innerHTML = combinedRows.map(function (p) {
+          var pMtm = Number(p.pnl != null ? p.pnl : (p.mtm || 0));
           var side = (p.side || (Number(p.quantity || 0) >= 0 ? "LONG" : "SHORT")).toUpperCase();
+          var isClosed = side === "CLOSED" || p.status === "CLOSED" || Number(p.quantity || 0) === 0;
+          var qtyDisp = isClosed ? (p.traded_qty || 0) : Math.abs(Number(p.quantity || 0));
           var accId = p.account_id || (_tpGdAccountId === "all" ? "primary" : _tpGdAccountId);
+          var sideCol = isClosed ? "#94a3b8" : (side === "LONG" ? "#10b981" : "#f43f5e");
+          var ltpVal = isClosed && p.exit_price != null ? p.exit_price : (p.last_price || 0);
+          var actionHtml = isClosed
+            ? '<span class="muted-cell" style="font-size:10px;">CLOSED</span>'
+            : '<button type="button" class="tp-mini-login-btn" onclick="tpGuardianExitPos(\'' + esc(p.key || "") + '\',\'' + esc(p.tradingsymbol || "") + '\',\'' + esc(accId) + '\')">Exit</button>';
           return "<tr>" +
             "<td><strong>" + esc(p.tradingsymbol || p.symbol || "—") + "</strong></td>" +
             "<td>" + esc(p.account_label || accId) + "</td>" +
-            '<td><span style="color:' + (side === "LONG" ? "#10b981" : "#f43f5e") + ';font-weight:700;">' + side + "</span></td>" +
-            "<td>" + fmtNum(Math.abs(Number(p.quantity || 0)), 0) + "</td>" +
+            '<td><span style="color:' + sideCol + ';font-weight:700;">' + side + "</span></td>" +
+            "<td>" + fmtNum(qtyDisp, 0) + "</td>" +
             "<td>₹" + fmtNum(p.average_price || 0, 2) + "</td>" +
-            "<td>₹" + fmtNum(p.last_price || 0, 2) + "</td>" +
+            "<td>₹" + fmtNum(ltpVal, 2) + "</td>" +
             '<td style="color:' + (pMtm >= 0 ? "#10b981" : "#ef4444") + ';font-weight:700;">' + (pMtm >= 0 ? "+" : "") + "₹" + fmtNum(pMtm, 2) + "</td>" +
-            '<td><button type="button" class="tp-mini-login-btn" onclick="tpGuardianExitPos(\'' + esc(p.key || "") + '\',\'' + esc(p.tradingsymbol || "") + '\',\'' + esc(accId) + '\')">Exit</button></td>' +
+            "<td>" + actionHtml + "</td>" +
             "</tr>";
         }).join("");
       }
@@ -2008,11 +2019,10 @@
   };
 
   window.tpSaveGuardianConfig = function () {
-    window._tpGdDirty = false;
+    window._tpGdDirty = true;
     var chk = function (id, def) { var el = document.getElementById(id); return el ? !!el.checked : def; };
     var numV = function (id, def) { var el = document.getElementById(id); return el ? Number(el.value || def) : def; };
-    var payload = {
-      account_id: _tpGdAccountId === "all" ? "primary" : _tpGdAccountId,
+    var basePayload = {
       mtm_sl_enabled: chk("tpGdMtmSlEnabled", true),
       max_loss: numV("tpGdMaxLoss", 4000),
       trailing_sl_enabled: chk("tpGdTrailEnabled", true),
@@ -2026,16 +2036,22 @@
       partial_book_enabled: chk("tpGdPartialEnabled", false),
       wick_filter_enabled: chk("tpGdWickEnabled", false)
     };
-    fetch("/api/guardian/config", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload)
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      if (d && d.ok) {
-        setText("tpGdStatusBadge", "● ARMED");
-        tpLoadGuardianStatus();
-      }
-    }).catch(function () {});
+    var targets = _tpGdAccountId === "all"
+      ? (((S.accounts && S.accounts.accounts) || []).map(function (a) { return a.id; }).filter(Boolean))
+      : [_tpGdAccountId];
+    if (!targets.length) targets = ["primary"];
+
+    Promise.all(targets.map(function (aid) {
+      return fetch("/api/guardian/config", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(Object.assign({ account_id: aid }, basePayload))
+      }).then(function (r) { return r.json(); });
+    })).then(function () {
+      window._tpGdDirty = false;
+      setText("tpGdStatusBadge", "✓ ARMED & SAVED");
+      tpLoadGuardianStatus();
+    }).catch(function () { window._tpGdDirty = false; });
   };
 
   window.tpGuardianExitPos = function (key, tsym, accId) {
@@ -2112,7 +2128,7 @@
     fetch("/api/scanner/start", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ use_e: useE, use_f: useF, use_g: useG, all_fno: allFno })
+      body: JSON.stringify({ enabled_e: useE, enabled_f: useF, enabled_g: useG, all_fno: allFno })
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) { alert("Scanner error: " + (d.error || "failed")); return; }
       setText("tpEfgStatusText", "Running · Monitoring E/F/G live every 60s");
@@ -2123,8 +2139,9 @@
   window.tpStopEfgScanner = function () {
     fetch("/api/scanner/stop", { method: "POST" })
       .then(function (r) { return r.json(); })
-      .then(function () {
-        setText("tpEfgStatusText", "Stopped · Scans every 60s with live signal alerts");
+      .then(function (d) {
+        setText("tpEfgStatusText", "Stopped · Click Start E/F/G Scanner to resume");
+        tpLoadEfgScanner();
       }).catch(function () {});
   };
 

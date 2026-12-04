@@ -295,6 +295,8 @@ def _exchange_and_set_token(token, account_id=None):
             STATE["logged_in"] = True
         STATE["pending_login_account_id"] = "primary"
     _ensure_guardian_started(client, account_id=acc_id)
+    if acc_id == "primary" or not STATE.get("scanner_running"):
+        _auto_start_efg_scanner(client)
     set_callback_result(token=token, error=None)
     socketio.emit("login_status", {"status": "success", "source": "redirect", "account_id": acc_id, "user_name": client._user_name})
     log(f"[auth] successfully exchanged request_token for [{acc_id}]! (user: {client._user_name})")
@@ -364,7 +366,8 @@ def _handle_kite_redirect():
     token = query.get("request_token", [None])[0]
     status = query.get("status", [None])[0]
     action = query.get("action", [None])[0]
-    dashboard = f"{request.scheme}://{request.host}/"
+    proto = request.headers.get("X-Forwarded-Proto", request.scheme or "http").split(",")[0].strip()
+    dashboard = f"{proto}://{request.host}/"
     log = _make_log()
 
     log(f"[auth] received redirect on '{request.path}': token={'yes' if token else 'no'}, status={status}, action={action}")
@@ -1367,18 +1370,71 @@ def scanner_start():
     return jsonify({"ok": True, "message": "Scanner started / updated", "all_fno": all_fno_mode})
 
 
+def _auto_start_efg_scanner(kite_client):
+    """Automatically starts Strategy E, F, G Dual Scanner on login / session restore."""
+    if kite_client is None:
+        return
+    with STATE_LOCK:
+        if STATE.get("scanner_running") and STATE.get("scanner") is not None:
+            return
+    try:
+        settings = load_settings()
+        settings.setdefault("scanner_symbols", ["ALL_FNO"])
+        settings["scanner_enabled_e"] = True
+        settings["scanner_enabled_f"] = True
+        settings["scanner_enabled_g"] = True
+        log = _make_log()
+
+        def _json_safe(obj):
+            if isinstance(obj, (datetime.datetime, datetime.date)):
+                return obj.isoformat()
+            if isinstance(obj, dict):
+                return {k: _json_safe(v) for k, v in obj.items()}
+            if isinstance(obj, (list, tuple)):
+                return [_json_safe(v) for v in obj]
+            return obj
+
+        def _on_signal(sig):
+            safe_sig = _json_safe(sig)
+            socketio.emit("scanner_signal", safe_sig)
+            try:
+                WHATSAPP_NOTIFIER.notify_scanner_signal(safe_sig)
+            except Exception:
+                pass
+
+        def _on_signal_reversed(data):
+            socketio.emit("scanner_signal_reversed", _json_safe(data))
+
+        eng = scanner_mod.ScannerEngine(
+            kite_client=kite_client,
+            settings=settings,
+            on_signal=_on_signal,
+            on_signal_reversed=_on_signal_reversed,
+            log=log,
+        )
+        eng.start()
+        with STATE_LOCK:
+            STATE["scanner"] = eng
+            STATE["scanner_running"] = True
+        socketio.emit("scanner_status", {"running": True, "all_fno": settings["scanner_symbols"] == ["ALL_FNO"]})
+        print("[scanner] Strategy E, F, G Dual Scanner auto-started for the session.")
+    except Exception as exc:  # noqa: BLE001
+        print(f"[scanner] Auto-start skipped: {exc!r}")
+
+
 @app.route("/api/scanner/stop", methods=["POST"])
 def scanner_stop():
     """Stop the background scanner."""
     with STATE_LOCK:
         eng = STATE.get("scanner")
-        if not eng or not STATE["scanner_running"]:
-            return jsonify({"ok": False, "error": "scanner is not running"}), 400
-
-    eng.stop()
-    with STATE_LOCK:
         STATE["scanner_running"] = False
         STATE["scanner"] = None
+
+    if eng is not None:
+        try:
+            eng.stop()
+        except Exception:
+            pass
 
     socketio.emit("scanner_status", {"running": False})
     return jsonify({"ok": True, "message": "Scanner stopped"})
@@ -2065,6 +2121,7 @@ def guardian_config_route():
     client, g = _get_guardian_for_account(acc_id)
     if g is not None:
         state = g.update_config(incoming)
+        account_manager.add_or_update_account({**incoming, "id": acc_id}, load_settings, save_settings)
         return jsonify({"ok": True, "account_id": acc_id, **state})
     # Offline settings fallback
     updated = account_manager.add_or_update_account({**incoming, "id": acc_id}, load_settings, save_settings)
@@ -2213,6 +2270,8 @@ def _try_restore_session():
                     STATE["kite_client"] = client
                     STATE["logged_in"] = True
             _ensure_guardian_started(client, account_id=acc_id)
+            if acc_id == "primary" or not STATE.get("scanner_running"):
+                _auto_start_efg_scanner(client)
             print(f"[app] restored today's Kite session [{acc_id}] for {user_name} — no need to log in again")
         except Exception as exc:  # noqa: BLE001
             print(f"[app] cached session for [{acc_id}] is invalid/expired ({exc!r}) — Login will be needed")

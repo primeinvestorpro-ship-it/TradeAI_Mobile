@@ -126,6 +126,9 @@ def add_or_update_account(
             "per_pos_sl_pct": float(payload.get("per_pos_sl_pct", 25.0)),
             "target_enabled": bool(payload.get("target_enabled", False)),
             "target_profit": float(payload.get("target_profit", 3900.0)),
+            "runner_target_enabled": bool(payload.get("runner_target_enabled", True)),
+            "partial_book_enabled": bool(payload.get("partial_book_enabled", False)),
+            "wick_filter_enabled": bool(payload.get("wick_filter_enabled", False)),
             "enabled": bool(payload.get("enabled", True)),
         }
         accounts.append(target)
@@ -133,7 +136,7 @@ def add_or_update_account(
         for str_k in ("label", "api_key", "api_secret"):
             if str_k in payload and str(payload[str_k]).strip():
                 target[str_k] = str(payload[str_k]).strip()
-        for bool_k in ("dry_run", "mtm_sl_enabled", "trailing_sl_enabled", "per_pos_sl_enabled", "target_enabled", "enabled"):
+        for bool_k in ("dry_run", "mtm_sl_enabled", "trailing_sl_enabled", "per_pos_sl_enabled", "target_enabled", "runner_target_enabled", "partial_book_enabled", "wick_filter_enabled", "enabled"):
             if bool_k in payload:
                 target[bool_k] = bool(payload[bool_k])
         for num_k in ("max_loss", "trailing_activation", "trailing_gap", "per_pos_sl_pct", "target_profit"):
@@ -153,7 +156,7 @@ def add_or_update_account(
     # Sync primary back to settings.json if primary was updated
     if acc_id == "primary" and settings_saver is not None:
         s = settings_loader() or {}
-        for k in ("dry_run", "mtm_sl_enabled", "max_loss", "trailing_sl_enabled", "trailing_activation", "trailing_gap", "per_pos_sl_enabled", "per_pos_sl_pct", "target_enabled", "target_profit"):
+        for k in ("dry_run", "mtm_sl_enabled", "max_loss", "trailing_sl_enabled", "trailing_activation", "trailing_gap", "per_pos_sl_enabled", "per_pos_sl_pct", "target_enabled", "target_profit", "runner_target_enabled", "partial_book_enabled", "wick_filter_enabled"):
             if k in target:
                 s[k] = target[k]
         s["sl_enabled"] = target.get("mtm_sl_enabled", True)
