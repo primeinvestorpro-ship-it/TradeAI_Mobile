@@ -2594,6 +2594,19 @@ def _get_lan_ip() -> str:
         return "127.0.0.1"
 
 
+def _open_dashboard_browser(url: str) -> None:
+    try:
+        if os.name == "nt" and hasattr(os, "startfile"):
+            os.startfile(url)  # type: ignore[attr-defined]
+            return
+    except Exception:
+        pass
+    try:
+        webbrowser.open(url, new=2)
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
     os.makedirs(REPORTS_DIR, exist_ok=True)
     _try_restore_session()
@@ -2603,6 +2616,6 @@ if __name__ == "__main__":
     host = os.environ.get("HOST", "0.0.0.0")
     local_url = f"http://127.0.0.1:{PORT}"
     lan_ip = _get_lan_ip()
-    threading.Timer(1.2, lambda: webbrowser.open(local_url)).start()
+    threading.Timer(1.2, lambda: _open_dashboard_browser(local_url)).start()
     print(f"[app] starting TradeAIPro dashboard at {local_url} (LAN: http://{lan_ip}:{PORT})")
     socketio.run(app, host=host, port=PORT, allow_unsafe_werkzeug=True)
