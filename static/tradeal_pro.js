@@ -1649,7 +1649,7 @@
       $("#tpAlertsModal").classList.remove("hidden");
       $("#tpOverlay").classList.remove("hidden");
     });
-    $("#reportsRefresh").addEventListener("click", loadReports);
+    if ($("#reportsRefresh")) $("#reportsRefresh").addEventListener("click", loadReports);
 
     $("#settingsSave").addEventListener("click", function () {
       var patch = {
