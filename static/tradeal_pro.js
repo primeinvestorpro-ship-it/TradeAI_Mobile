@@ -1135,6 +1135,23 @@
       });
     }
     setText("strategyCardsStamp", timeOnly(data.as_of));
+    var recEl = document.getElementById("tpStratRecBox");
+    if (recEl) {
+      var pro = (S.chain && S.chain.pro) || {};
+      var atmIv = Number(pro.atm_iv || 0);
+      var pcr = Number(pro.pcr_oi || 1.0);
+      var vixIdx = (S.market && S.market.indices || []).filter(function (i) { return /VIX/i.test(i.symbol || i.label || ""); })[0];
+      var vixVal = vixIdx && vixIdx.ltp != null ? Number(vixIdx.ltp) : null;
+      var volLevel = (atmIv >= 16 || (vixVal !== null && vixVal >= 15)) ? "HIGH VOLATILITY" : ((atmIv > 0 && atmIv <= 12.5) || (vixVal !== null && vixVal <= 12.5)) ? "LOW VOLATILITY / COMPRESSION" : "MODERATE VOLATILITY";
+      var volStrat = volLevel === "HIGH VOLATILITY"
+        ? (pcr >= 1.1 ? "Bull Put / Iron Condor (sell elevated IV)" : "Iron Condor / Short Strangle (defined risk)")
+        : (volLevel.indexOf("LOW") === 0 ? "Long Straddle / Debit Spread (cheap gamma breakout)" : (pcr >= 1.05 ? "Bull Call Spread" : (pcr <= 0.85 ? "Bear Put Spread" : "Iron Condor")));
+      var oneLegStrat = volLevel === "HIGH VOLATILITY"
+        ? "One-Leg-Out Straddle/Strangle: Enter ATM Straddle or Strangle, exit the losing/expanding leg at SL (25%) and trail the winning decaying leg."
+        : "One-Leg-Out Breakout: Buy ATM Straddle on compression; square off the losing leg once spot moves >0.5× straddle and trail the winning leg.";
+      recEl.innerHTML = '<div><strong style="color:#60a5fa;">⚡ Market Structure (' + esc(volLevel) + (atmIv ? " · ATM IV " + atmIv.toFixed(1) + "%" : "") + (vixVal !== null ? " · VIX " + vixVal.toFixed(2) : "") + " · PCR " + pcr.toFixed(2) + "):</strong> " + esc(volStrat) + "</div>" +
+        '<div style="margin-top:3px;color:var(--tp-muted);"><strong style="color:#f59e0b;">🔀 One-Leg-Out Setup:</strong> ' + esc(oneLegStrat) + "</div>";
+    }
     var first = cards.filter(function (c) { return c.available; })[0] || cards[0];
     var sel = $("#payoffStrategy");
     if (first && sel) {
@@ -1383,8 +1400,8 @@
     }
   }
 
-  function loadAlerts() {
-    return guard("alerts", api("/api/pro/alerts?ticker=" + encodeURIComponent(S.ticker))).then(function (res) {
+  function loadAlerts(force) {
+    return guard("alerts", api("/api/pro/alerts?ticker=" + encodeURIComponent(S.ticker) + (force ? "&force=1" : ""))).then(function (res) {
       if (res && res.ok) renderAlerts(res);
     });
   }
@@ -1613,7 +1630,8 @@
         $$("#chartTimeframes .tp-tf").forEach(function (x) { x.classList.remove("active"); });
         b.classList.add("active");
         S.interval = b.getAttribute("data-interval");
-        S.days = S.interval === "day" ? 10 : 1;
+        var daysMap = { "1minute": 1, "3minute": 1, "5minute": 2, "15minute": 5, "30minute": 7, "60minute": 15, "day": 90 };
+        S.days = daysMap[S.interval] || 2;
         loadChart(true);
       });
     });
@@ -1642,7 +1660,7 @@
         if (S.alerts.length) renderAlerts(S.alertsData || { ok: true, alerts: S.alerts, as_of: null });
       });
     });
-    $("#alertsRefresh").addEventListener("click", loadAlerts);
+    $("#alertsRefresh").addEventListener("click", function () { loadAlerts(true); });
     $("#alertsConfigBtn").addEventListener("click", function () {
       applySettingsToControls();
       $("#tpAlertsModal").classList.remove("hidden");

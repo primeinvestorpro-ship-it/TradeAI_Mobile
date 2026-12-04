@@ -579,13 +579,62 @@ def _accounts_snapshot(selected: str = "all") -> Dict[str, Any]:
 # FII / DII adapter
 # ---------------------------------------------------------------------------
 
-def _fii_dii_snapshot() -> Dict[str, Any]:
-    """
-    Reads an explicitly supplied, licensed FII/DII snapshot.
+_FII_DII_CACHE: Dict[str, Any] = {"ts": 0.0, "data": None}
 
-    We do not scrape exchange sites.  Put a file at ``data/fii_dii.json`` from
-    your authorised data vendor; until then the dashboard shows N/A.
-    """
+
+def _fetch_nse_fii_dii() -> Optional[Dict[str, Any]]:
+    import requests
+    now_ts = time.time()
+    if _FII_DII_CACHE["data"] and (now_ts - _FII_DII_CACHE["ts"] < 300.0):
+        return _FII_DII_CACHE["data"]
+    try:
+        sess = requests.Session()
+        hdrs = {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36",
+            "Accept": "application/json, text/plain, */*",
+            "Referer": "https://www.nseindia.com/reports/fii-dii",
+        }
+        sess.get("https://www.nseindia.com", headers=hdrs, timeout=5)
+        r = sess.get("https://www.nseindia.com/api/fiidiiTradeReact", headers=hdrs, timeout=5)
+        if r.status_code != 200:
+            return None
+        rows = r.json() or []
+        fii_row = next((x for x in rows if "FII" in str(x.get("category", "")).upper()), None)
+        dii_row = next((x for x in rows if "DII" in str(x.get("category", "")).upper()), None)
+        if not fii_row and not dii_row:
+            return None
+        as_of = (fii_row or dii_row or {}).get("date")
+        res = {
+            "ok": True,
+            "status": "current",
+            "reason": None,
+            "source": "NSE India (fiidiiTradeReact)",
+            "as_of": as_of,
+            "age_days": 0,
+            "fii": {
+                "buy": pa.as_float((fii_row or {}).get("buyValue")),
+                "sell": pa.as_float((fii_row or {}).get("sellValue")),
+                "net": pa.as_float((fii_row or {}).get("netValue")),
+            },
+            "dii": {
+                "buy": pa.as_float((dii_row or {}).get("buyValue")),
+                "sell": pa.as_float((dii_row or {}).get("sellValue")),
+                "net": pa.as_float((dii_row or {}).get("netValue")),
+            },
+            "unit": "₹ crore",
+        }
+        _FII_DII_CACHE["ts"] = now_ts
+        _FII_DII_CACHE["data"] = res
+        return res
+    except Exception:
+        return None
+
+
+def _fii_dii_snapshot() -> Dict[str, Any]:
+    """Fetches live daily FII/DII data from NSE India (cached 5m), falling back to data/fii_dii.json."""
+    live = _fetch_nse_fii_dii()
+    if live:
+        return live
     default = {
         "ok": True,
         "status": "unavailable",
@@ -762,8 +811,8 @@ def _fetch_livemint_volatility_news(force: bool = False) -> List[Dict[str, Any]]
     return items
 
 
-def _alerts_snapshot(ticker: str, thresholds: Dict[str, Any]) -> Dict[str, Any]:
-    alerts = _fetch_livemint_volatility_news()
+def _alerts_snapshot(ticker: str, thresholds: Dict[str, Any], force: bool = False) -> Dict[str, Any]:
+    alerts = _fetch_livemint_volatility_news(force=force)
     return {
         "ok": True,
         "alerts": alerts,
@@ -779,6 +828,7 @@ def _alerts_snapshot(ticker: str, thresholds: Dict[str, Any]) -> Dict[str, Any]:
 # ---------------------------------------------------------------------------
 
 INTRADAY_INTERVALS = {"1minute", "3minute", "5minute", "15minute", "30minute", "60minute"}
+ALLOWED_CHART_INTERVALS = INTRADAY_INTERVALS | {"day"}
 
 
 def _previous_trading_day(ref: _dt.date) -> _dt.date:
@@ -823,7 +873,7 @@ def _intraday_bounds(now: _dt.datetime, days: int, force_previous: bool = False)
 
 
 def _chart_snapshot(ticker: str, interval: str, days: int, force: bool) -> Dict[str, Any]:
-    interval = interval if interval in INTRADAY_INTERVALS else "5minute"
+    interval = interval if interval in ALLOWED_CHART_INTERVALS else "5minute"
     days = max(1, min(30, int(days or 1)))
     key = f"{ticker}|{interval}|{days}"
     with _LOCK:
@@ -1036,13 +1086,14 @@ def fii_dii():
 @pro_bp.get("/api/pro/alerts")
 def alerts():
     ticker = (request.args.get("ticker") or "NIFTY").strip().upper()
+    force = request.args.get("force") == "1"
     thresholds = {}
     for key in pa.DEFAULT_THRESHOLDS:
         if key in request.args:
             value = pa.as_float(request.args.get(key))
             if value is not None:
                 thresholds[key] = value
-    return jsonify(_alerts_snapshot(ticker, thresholds or _load_pro_settings()["thresholds"]))
+    return jsonify(_alerts_snapshot(ticker, thresholds or _load_pro_settings()["thresholds"], force=force))
 
 
 @pro_bp.get("/api/pro/chart")
