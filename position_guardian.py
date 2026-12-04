@@ -25,17 +25,17 @@ from typing import Any, Callable, Dict, List, Optional
 
 DEFAULT_GUARDIAN_CONFIG: Dict[str, Any] = {
     "mtm_sl_enabled": True,
-    "max_loss": 4000.0,
+    "max_loss": 24000.0,
     "trailing_sl_enabled": True,
-    "trailing_activation": 1500.0,
-    "trailing_gap": 750.0,
+    "trailing_activation": 89500.0,
+    "trailing_gap": 5750.0,
     "per_pos_sl_enabled": True,
     "per_pos_sl_pct": 25.0,
-    "target_enabled": False,
-    "target_profit": 8000.0,
+    "target_enabled": True,
+    "target_profit": 24000.0,
     "runner_target_enabled": True,
-    "partial_book_enabled": False,
-    "wick_filter_enabled": False,
+    "partial_book_enabled": True,
+    "wick_filter_enabled": True,
 }
 
 

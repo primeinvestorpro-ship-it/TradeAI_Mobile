@@ -278,14 +278,14 @@
               <div class="tp-switch-row">
                 <label class="tp-switch"><input type="checkbox" id="tpGdMtmSlEnabled" onchange="tpSaveGuardianConfig()" checked /><span class="tp-slider"></span></label>
                 <span class="tp-sw-lbl">MTM Stop Loss (₹)</span>
-                <input type="number" id="tpGdMaxLoss" class="tp-sw-input" value="4000" step="100" min="100" oninput="window._tpGdDirty=true" />
+                <input type="number" id="tpGdMaxLoss" class="tp-sw-input" value="24000" step="100" min="100" oninput="window._tpGdDirty=true" />
               </div>
               <div class="tp-switch-row">
                 <label class="tp-switch"><input type="checkbox" id="tpGdTrailEnabled" onchange="tpSaveGuardianConfig()" checked /><span class="tp-slider"></span></label>
                 <span class="tp-sw-lbl">Trailing SL (@ ₹ / Gap)</span>
                 <div style="display:flex;gap:4px;">
-                  <input type="number" id="tpGdTrailAct" class="tp-sw-input" value="1500" step="100" min="100" style="width:62px;" title="Activate @ ₹" oninput="window._tpGdDirty=true" />
-                  <input type="number" id="tpGdTrailGap" class="tp-sw-input" value="750" step="50" min="50" style="width:56px;" title="Trail Gap ₹" oninput="window._tpGdDirty=true" />
+                  <input type="number" id="tpGdTrailAct" class="tp-sw-input" value="89500" step="100" min="100" style="width:70px;" title="Activate @ ₹" oninput="window._tpGdDirty=true" />
+                  <input type="number" id="tpGdTrailGap" class="tp-sw-input" value="5750" step="50" min="50" style="width:62px;" title="Trail Gap ₹" oninput="window._tpGdDirty=true" />
                 </div>
               </div>
               <div class="tp-switch-row">
@@ -294,9 +294,9 @@
                 <input type="number" id="tpGdPerPosPct" class="tp-sw-input" value="25" step="1" min="1" max="95" oninput="window._tpGdDirty=true" />
               </div>
               <div class="tp-switch-row">
-                <label class="tp-switch"><input type="checkbox" id="tpGdTargetEnabled" onchange="tpSaveGuardianConfig()" /><span class="tp-slider"></span></label>
+                <label class="tp-switch"><input type="checkbox" id="tpGdTargetEnabled" onchange="tpSaveGuardianConfig()" checked /><span class="tp-slider"></span></label>
                 <span class="tp-sw-lbl">Target Profit (₹)</span>
-                <input type="number" id="tpGdTargetProfit" class="tp-sw-input" value="8000" step="100" min="100" oninput="window._tpGdDirty=true" />
+                <input type="number" id="tpGdTargetProfit" class="tp-sw-input" value="24000" step="100" min="100" oninput="window._tpGdDirty=true" />
               </div>
               <div class="tp-switch-row">
                 <label class="tp-switch"><input type="checkbox" id="tpGdRunnerEnabled" onchange="tpSaveGuardianConfig()" checked /><span class="tp-slider"></span></label>
@@ -304,12 +304,12 @@
                 <span class="tp-sw-tag">Auto</span>
               </div>
               <div class="tp-switch-row">
-                <label class="tp-switch"><input type="checkbox" id="tpGdPartialEnabled" onchange="tpSaveGuardianConfig()" /><span class="tp-slider"></span></label>
+                <label class="tp-switch"><input type="checkbox" id="tpGdPartialEnabled" onchange="tpSaveGuardianConfig()" checked /><span class="tp-slider"></span></label>
                 <span class="tp-sw-lbl">Partial Book (50%)</span>
                 <span class="tp-sw-tag">Scale</span>
               </div>
               <div class="tp-switch-row">
-                <label class="tp-switch"><input type="checkbox" id="tpGdWickEnabled" onchange="tpSaveGuardianConfig()" /><span class="tp-slider"></span></label>
+                <label class="tp-switch"><input type="checkbox" id="tpGdWickEnabled" onchange="tpSaveGuardianConfig()" checked /><span class="tp-slider"></span></label>
                 <span class="tp-sw-lbl">Wick Filter</span>
                 <span class="tp-sw-tag">Guard</span>
               </div>
@@ -931,6 +931,6 @@
   </script>
   <script src="/static/lightweight-charts.standalone.production.js"></script>
   <script src="/static/socket.io.min.js"></script>
-  <script src="/static/tradeal_pro.js?v=2.2" defer></script>
+  <script src="/static/tradeal_pro.js?v=2.3" defer></script>
 </body>
 </html>

@@ -2135,17 +2135,17 @@
       var setChk = function (id, val) { var el = document.getElementById(id); if (el) el.checked = !!val; };
       var setVal = function (id, val) { var el = document.getElementById(id); if (el && val !== undefined && val !== null) el.value = val; };
       setChk("tpGdMtmSlEnabled", cfg.mtm_sl_enabled !== false);
-      setVal("tpGdMaxLoss", cfg.max_loss || 4000);
+      setVal("tpGdMaxLoss", cfg.max_loss || 24000);
       setChk("tpGdTrailEnabled", cfg.trailing_sl_enabled !== false);
-      setVal("tpGdTrailAct", cfg.trailing_activation || 1500);
-      setVal("tpGdTrailGap", cfg.trailing_gap || 750);
+      setVal("tpGdTrailAct", cfg.trailing_activation || 89500);
+      setVal("tpGdTrailGap", cfg.trailing_gap || 5750);
       setChk("tpGdPerPosEnabled", cfg.per_pos_sl_enabled !== false);
       setVal("tpGdPerPosPct", cfg.per_pos_sl_pct || 25);
-      setChk("tpGdTargetEnabled", !!cfg.target_enabled);
-      setVal("tpGdTargetProfit", cfg.target_profit || 8000);
+      setChk("tpGdTargetEnabled", cfg.target_enabled !== false);
+      setVal("tpGdTargetProfit", cfg.target_profit || 24000);
       setChk("tpGdRunnerEnabled", cfg.runner_target_enabled !== false);
-      setChk("tpGdPartialEnabled", !!cfg.partial_book_enabled);
-      setChk("tpGdWickEnabled", !!cfg.wick_filter_enabled);
+      setChk("tpGdPartialEnabled", cfg.partial_book_enabled !== false);
+      setChk("tpGdWickEnabled", cfg.wick_filter_enabled !== false);
     }
   }
 
@@ -2162,17 +2162,17 @@
     var numV = function (id, def) { var el = document.getElementById(id); return el ? Number(el.value || def) : def; };
     var basePayload = {
       mtm_sl_enabled: chk("tpGdMtmSlEnabled", true),
-      max_loss: numV("tpGdMaxLoss", 4000),
+      max_loss: numV("tpGdMaxLoss", 24000),
       trailing_sl_enabled: chk("tpGdTrailEnabled", true),
-      trailing_activation: numV("tpGdTrailAct", 1500),
-      trailing_gap: numV("tpGdTrailGap", 750),
+      trailing_activation: numV("tpGdTrailAct", 89500),
+      trailing_gap: numV("tpGdTrailGap", 5750),
       per_pos_sl_enabled: chk("tpGdPerPosEnabled", true),
       per_pos_sl_pct: numV("tpGdPerPosPct", 25),
-      target_enabled: chk("tpGdTargetEnabled", false),
-      target_profit: numV("tpGdTargetProfit", 8000),
+      target_enabled: chk("tpGdTargetEnabled", true),
+      target_profit: numV("tpGdTargetProfit", 24000),
       runner_target_enabled: chk("tpGdRunnerEnabled", true),
-      partial_book_enabled: chk("tpGdPartialEnabled", false),
-      wick_filter_enabled: chk("tpGdWickEnabled", false)
+      partial_book_enabled: chk("tpGdPartialEnabled", true),
+      wick_filter_enabled: chk("tpGdWickEnabled", true)
     };
     var targets = _tpGdAccountId === "all"
       ? (((S.accounts && S.accounts.accounts) || []).map(function (a) { return a.id; }).filter(Boolean))
