@@ -1865,13 +1865,13 @@
     fetch("/api/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ account_id: id, force: true, incognito: id !== "primary" })
+      body: JSON.stringify({ account_id: id, force: true, incognito: true, prefer_edge: true })
     }).then(function (r) { return r.json(); }).then(function (d) {
       if (!d.ok) {
         alert("Login error (" + id + "): " + (d.error || "Configure API key/secret first"));
         return;
       }
-      if (d.login_url) {
+      if (!d.launched_incognito && d.login_url) {
         window.open(d.login_url, "_blank");
       }
       setTimeout(function () { if (typeof loadAccounts === "function") loadAccounts(); tpLoadGuardianStatus(); }, 3000);
@@ -2065,4 +2065,99 @@
 
   setTimeout(tpLoadGuardianStatus, 1200);
   setInterval(tpLoadGuardianStatus, 3000);
+
+  /* ------------------------------------------------------------------ */
+  /* TradeAIPro: View Mode Switcher & Strategy E/F/G Scanner + Alerts   */
+  /* ------------------------------------------------------------------ */
+  window.tpSetViewMode = function (mode) {
+    var m = mode || "all";
+    document.querySelectorAll("[data-view-mode]").forEach(function (btn) {
+      btn.classList.toggle("active", btn.getAttribute("data-view-mode") === m);
+    });
+    var main = document.getElementById("tpMain");
+    if (!main) return;
+    var sections = main.querySelectorAll(":scope > section");
+    sections.forEach(function (sec) {
+      if (m === "all") {
+        sec.style.display = "";
+        return;
+      }
+      var id = sec.id || "";
+      var show = false;
+      if (m === "positions") {
+        show = (id === "tpIndexGrid" || id === "tpGuardianSection" || id === "multi-account" || id === "tpEfgSection");
+      } else if (m === "chain") {
+        show = (id === "tpIndexGrid" || id === "option-chain" || sec.classList.contains("tp-metric-grid") || sec.classList.contains("tp-analytics-row"));
+      } else if (m === "efg") {
+        show = (id === "tpIndexGrid" || id === "tpEfgSection" || sec.classList.contains("tp-bottom-grid"));
+      }
+      sec.style.display = show ? "" : "none";
+    });
+  };
+
+  window.tpStartEfgScanner = function () {
+    var useE = !!(document.getElementById("tpStratE") && document.getElementById("tpStratE").checked);
+    var useF = !!(document.getElementById("tpStratF") && document.getElementById("tpStratF").checked);
+    var useG = !!(document.getElementById("tpStratG") && document.getElementById("tpStratG").checked);
+    var allFno = !!(document.getElementById("tpStratAllFno") && document.getElementById("tpStratAllFno").checked);
+    fetch("/api/scanner/start", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ use_e: useE, use_f: useF, use_g: useG, all_fno: allFno })
+    }).then(function (r) { return r.json(); }).then(function (d) {
+      if (!d.ok) { alert("Scanner error: " + (d.error || "failed")); return; }
+      setText("tpEfgStatusText", "Running · Monitoring E/F/G live every 60s");
+      tpLoadEfgScanner();
+    }).catch(function () {});
+  };
+
+  window.tpStopEfgScanner = function () {
+    fetch("/api/scanner/stop", { method: "POST" })
+      .then(function (r) { return r.json(); })
+      .then(function () {
+        setText("tpEfgStatusText", "Stopped · Scans every 60s with live signal alerts");
+      }).catch(function () {});
+  };
+
+  window.tpLoadEfgScanner = function () {
+    fetch("/api/scanner/status").then(function (r) { return r.json(); }).then(function (st) {
+      if (st && st.running) {
+        setText("tpEfgStatusText", "Running · " + (st.symbols_count || 0) + " symbols · Alerts active");
+      } else {
+        setText("tpEfgStatusText", "Stopped · Scans every 60s with live signal alerts");
+      }
+    }).catch(function () {});
+
+    Promise.all([
+      fetch("/api/scanner/smart_money").then(function (r) { return r.json(); }).catch(function () { return {}; }),
+      fetch("/api/scanner/sustained_breakout").then(function (r) { return r.json(); }).catch(function () { return {}; }),
+      fetch("/api/scanner/gti").then(function (r) { return r.json(); }).catch(function () { return {}; })
+    ]).then(function (res) {
+      var rows = [];
+      (res[0].signals || []).forEach(function (s) { rows.push({ strat: "E (Smart Money)", sym: s.symbol || s.ticker, sig: s.signal || s.bias || "ALERT", score: s.score || s.price || "—", info: s.reason || s.pattern || "Accumulation/Distribution", time: s.time || "Live" }); });
+      (res[1].signals || []).forEach(function (s) { rows.push({ strat: "F (Breakout+OI)", sym: s.symbol || s.ticker, sig: s.signal || s.direction || "ALERT", score: s.score || s.ltp || "—", info: s.reason || "NIFTY Breakout + F&O OI", time: s.time || "Live" }); });
+      (res[2].signals || []).forEach(function (s) { rows.push({ strat: "G (GTI)", sym: s.symbol || s.ticker, sig: s.signal || s.bias || "ALERT", score: s.score || s.ltp || "—", info: s.reason || "GTI Smart Money", time: s.time || "Live" }); });
+
+      var tbody = document.getElementById("tpEfgAlertsBody");
+      if (!tbody) return;
+      if (!rows.length) {
+        tbody.innerHTML = '<tr><td colspan="6" class="muted-cell">No E/F/G alerts yet. Start scanner or wait for live signals.</td></tr>';
+        return;
+      }
+      tbody.innerHTML = rows.slice(0, 25).map(function (r) {
+        var isBull = /BULL|BUY|LONG|CE/i.test(String(r.sig));
+        return "<tr>" +
+          "<td>" + esc(r.time) + "</td>" +
+          '<td><span class="tp-acc-badge">' + esc(r.strat) + "</span></td>" +
+          "<td><strong>" + esc(r.sym || "—") + "</strong></td>" +
+          '<td style="color:' + (isBull ? "#10b981" : "#ef4444") + ';font-weight:700;">' + esc(r.sig) + "</td>" +
+          "<td>" + esc(String(r.score)) + "</td>" +
+          "<td>" + esc(r.info) + "</td>" +
+          "</tr>";
+      }).join("");
+    });
+  };
+
+  setTimeout(tpLoadEfgScanner, 1600);
+  setInterval(tpLoadEfgScanner, 15000);
 })();

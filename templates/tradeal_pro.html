@@ -125,11 +125,8 @@
         <button class="tp-nav-item" data-nav="alerts" data-target="alerts-center">
           <svg class="icon"><use href="#i-alert"></use></svg><span>Alerts</span>
         </button>
-        <button class="tp-nav-item" data-nav="reports" data-target="reports-center">
-          <svg class="icon"><use href="#i-report"></use></svg><span>Reports</span>
-        </button>
-        <button class="tp-nav-item" data-nav="learning" data-target="learning-center">
-          <svg class="icon"><use href="#i-learning"></use></svg><span>Learning</span>
+        <button class="tp-nav-item" data-nav="efg" data-target="tpEfgSection">
+          <svg class="icon"><use href="#i-strategy"></use></svg><span>E / F / G Scanner</span>
         </button>
       </nav>
 
@@ -166,7 +163,14 @@
           <h1>Dashboard</h1>
           <p>Indian market analytics &amp; options intelligence</p>
         </div>
-        <div class="tp-page-head-actions">
+        <div class="tp-page-head-actions" style="flex-wrap:wrap;gap:6px;">
+          <div class="tp-view-mode-bar" id="tpViewModeBar" style="display:flex;gap:4px;flex-wrap:wrap;">
+            <button type="button" class="tp-pill-btn active" data-view-mode="all" onclick="tpSetViewMode('all')">⚡ Full Terminal</button>
+            <button type="button" class="tp-pill-btn" data-view-mode="positions" onclick="tpSetViewMode('positions')">🛡️ Positions &amp; SL</button>
+            <button type="button" class="tp-pill-btn" data-view-mode="chain" onclick="tpSetViewMode('chain')">📊 Option Chain</button>
+            <button type="button" class="tp-pill-btn" data-view-mode="efg" onclick="tpSetViewMode('efg')">🔍 E/F/G Alerts</button>
+            <a href="/classic" class="tp-pill-btn" style="text-decoration:none;">🖥️ Classic Desk</a>
+          </div>
           <button class="tp-ghost-btn" id="tpRefreshAll">
             <svg class="icon"><use href="#i-refresh"></use></svg> Refresh
           </button>
@@ -721,27 +725,47 @@
         <div class="tp-info-note">Account values come from Kite margins and the Position Guardian. Accounts marked PAPER are simulated; no order is placed by this dashboard.</div>
       </section>
 
-      <!-- Reports / learning -->
-      <section class="tp-bottom-grid tp-bottom-grid-2">
-        <article class="tp-card" id="reports-center">
-          <header class="tp-card-head">
-            <div class="tp-card-title"><span class="tp-title-icon tp-title-blue">▤</span><div><h2>Reports</h2><p>Generated analysis reports</p></div></div>
-            <button class="tp-text-btn" id="reportsRefresh">Refresh</button>
-          </header>
-          <div class="tp-report-list" id="reportList"><div class="tp-empty-inline">No reports loaded.</div></div>
-        </article>
-        <article class="tp-card" id="learning-center">
-          <header class="tp-card-head">
-            <div class="tp-card-title"><span class="tp-title-icon tp-title-purple">◎</span><div><h2>Learning</h2><p>How to read this dashboard</p></div></div>
-          </header>
-          <div class="tp-learning-list">
-            <details><summary>PCR (OI)</summary><p>Put aggregate open interest divided by call aggregate open interest. It is a positioning observation, not a direction guarantee.</p></details>
-            <details><summary>Max Pain</summary><p>The strike where total option-writer payout is lowest, assuming every contract expires in the money or worthless. It is a model estimate.</p></details>
-            <details><summary>Expected move</summary><p>Straddle premium as a percentage of spot, using the one-standard-deviation approximation. Actual outcomes can differ materially.</p></details>
-            <details><summary>IV Rank / Percentile</summary><p>Requires observed historical IV samples. Tradeal Pro shows N/A until at least five real snapshots exist.</p></details>
-            <details><summary>Data integrity</summary><p>Live, delayed, historical and simulated values are labelled. Missing values remain N/A and are never replaced by mock prices.</p></details>
+      <!-- Strategy E, F, G Dual Scanner & Live Alerts -->
+      <section class="tp-card" id="tpEfgSection" style="margin-bottom:12px;">
+        <header class="tp-card-head" style="flex-wrap:wrap;gap:8px;">
+          <div class="tp-card-title">
+            <span class="tp-title-icon tp-title-amber">⚡</span>
+            <div>
+              <h2>Strategy E, F, G — Dual Scanner &amp; Live Alerts</h2>
+              <p id="tpEfgStatusText">Stopped · Scans every 60s with live signal alerts</p>
+            </div>
           </div>
-        </article>
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+            <label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;cursor:pointer;">
+              <span class="tp-switch"><input type="checkbox" id="tpStratE" checked /><span class="tp-slider"></span></span>
+              <span>E: Smart Money</span>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;cursor:pointer;">
+              <span class="tp-switch"><input type="checkbox" id="tpStratF" checked /><span class="tp-slider"></span></span>
+              <span>F: NIFTY Breakout+OI</span>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;cursor:pointer;">
+              <span class="tp-switch"><input type="checkbox" id="tpStratG" checked /><span class="tp-slider"></span></span>
+              <span>G: GTI Smart Money</span>
+            </label>
+            <label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;cursor:pointer;">
+              <span class="tp-switch"><input type="checkbox" id="tpStratAllFno" checked /><span class="tp-slider"></span></span>
+              <span>All F&amp;O</span>
+            </label>
+            <button type="button" class="tp-mini-login-btn connected" onclick="tpStartEfgScanner()">▶ Start E/F/G Scanner</button>
+            <button type="button" class="tp-exit-all-btn" onclick="tpStopEfgScanner()">■ Stop</button>
+          </div>
+        </header>
+        <div class="tp-table-wrap" style="max-height:220px;overflow-y:auto;margin-top:8px;">
+          <table class="tp-mini-table">
+            <thead>
+              <tr><th>Time</th><th>Strategy</th><th>Symbol</th><th>Signal</th><th>Score / Price</th><th>Details</th></tr>
+            </thead>
+            <tbody id="tpEfgAlertsBody">
+              <tr><td colspan="6" class="muted-cell">No E/F/G alerts yet. Start scanner or wait for live signals.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <footer class="tp-footer">
@@ -841,6 +865,6 @@
   </script>
   <script src="/static/lightweight-charts.standalone.production.js"></script>
   <script src="/static/socket.io.min.js"></script>
-  <script src="/static/tradeal_pro.js?v=1.5" defer></script>
+  <script src="/static/tradeal_pro.js?v=1.6" defer></script>
 </body>
 </html>

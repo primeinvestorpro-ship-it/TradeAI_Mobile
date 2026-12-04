@@ -242,7 +242,7 @@ def test_dashboard_template_contains_every_module(client):
     for marker in (
         "option-chain-card", "oi-intelligence", "market-analytics", "iv-analytics",
         "greeks-analytics", "strategy-analytics", "charts-analytics", "portfolio-snapshot",
-        "multi-account", "alerts-center", "reports-center", "learning-center",
+        "multi-account", "alerts-center", "tpGuardianSection", "tpEfgSection",
         "chainTbody", "tpSettingsDrawer", "tpAlertsModal",
     ):
         assert marker in html, marker
