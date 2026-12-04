@@ -21,6 +21,7 @@ import datetime
 import http.server
 import json
 import os
+import socket
 import sys
 import threading
 import time
@@ -2617,6 +2618,7 @@ if __name__ == "__main__":
     host = os.environ.get("HOST", "0.0.0.0")
     local_url = f"http://127.0.0.1:{PORT}"
     lan_ip = _get_lan_ip()
-    threading.Timer(1.2, lambda: _open_dashboard_browser(local_url)).start()
+    if not os.environ.get("RENDER"):
+        threading.Timer(1.2, lambda: _open_dashboard_browser(local_url)).start()
     print(f"[app] starting TradeAIPro dashboard at {local_url} (LAN: http://{lan_ip}:{PORT})")
     socketio.run(app, host=host, port=PORT, allow_unsafe_werkzeug=True)
