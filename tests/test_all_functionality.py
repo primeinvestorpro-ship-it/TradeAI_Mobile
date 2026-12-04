@@ -98,7 +98,7 @@ def test_flask_endpoints_smoke():
     r_home = client.get("/")
     assert r_home.status_code == 200
     html = r_home.data.decode("utf-8")
-    assert "TradeAI" in html
+    assert "TradeAi" in html
     assert "option-chain-card" in html
     assert "tpSettingsDrawer" in html
     assert "No live orders" in html or "read-only" in html

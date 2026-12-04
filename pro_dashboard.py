@@ -648,7 +648,7 @@ def _alerts_snapshot(ticker: str, thresholds: Dict[str, Any]) -> Dict[str, Any]:
         "thresholds": thresholds,
         "as_of": _iso_now(),
         "market_open": _is_market_open(),
-        "source": "Tradeal Pro alert engine",
+        "source": "TradeAi Pro alert engine",
     }
 
 
@@ -948,7 +948,7 @@ def history():
     ticker = (request.args.get("ticker") or "NIFTY").strip().upper()
     return jsonify({"ok": True, "ticker": ticker,
                     "history": _history_series(ticker, int(request.args.get("limit") or 80)),
-                    "source": "Tradeal Pro recorded snapshots"})
+                    "source": "TradeAi Pro recorded snapshots"})
 
 
 @pro_bp.get("/api/pro/settings")

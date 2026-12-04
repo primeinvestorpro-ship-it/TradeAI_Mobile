@@ -2679,5 +2679,5 @@ if __name__ == "__main__":
     lan_ip = _get_lan_ip()
     if not os.environ.get("RENDER"):
         threading.Timer(1.2, lambda: _open_dashboard_browser(local_url)).start()
-    print(f"[app] starting TradeAIPro dashboard at {local_url} (LAN: http://{lan_ip}:{PORT})")
+    print(f"[app] starting TradeAi Pro dashboard at {local_url} (LAN: http://{lan_ip}:{PORT})")
     socketio.run(app, host=host, port=PORT, allow_unsafe_werkzeug=True)
