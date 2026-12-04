@@ -15,10 +15,13 @@ Safety rules:
 DISCLAIMER: For educational and research purposes only. Not financial advice.
 """
 
+from __future__ import annotations
+
 import datetime
 import json
 import threading
 import time
+from typing import Any
 
 import futures_signal
 import option_signal
