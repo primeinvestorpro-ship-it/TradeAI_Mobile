@@ -895,6 +895,30 @@
     </div>
   </div>
 
+  <div class="tp-modal hidden" id="tpIncognitoLoginModal" role="dialog" aria-modal="true" aria-label="Secondary Account Kite Login">
+    <div class="tp-modal-box" style="max-width:460px;">
+      <header><h3>🔐 Login Secondary Kite Account</h3><button class="tp-icon-btn" onclick="tpCloseAccountModals()">✕</button></header>
+      <div class="tp-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <p style="margin:0;font-size:12px;line-height:1.45;">
+          Chrome already has <strong>Account 1</strong> signed into <code>kite.zerodha.com</code>. Opening Account 2 in the same Chrome profile causes Zerodha's <em>"Invalid or expired connect session"</em> error.
+        </p>
+        <div style="font-size:11px;background:rgba(59,130,246,0.12);border:1px solid rgba(59,130,246,0.35);border-radius:8px;padding:8px 10px;">
+          <strong>Recommended:</strong> Click <strong>Copy Login URL</strong>, press <code>Ctrl+Shift+N</code> (Incognito / Edge InPrivate), paste &amp; log in as Account 2.
+        </div>
+        <input id="tpIncognitoLoginUrl" type="text" readonly style="width:100%;padding:7px 9px;border-radius:7px;border:1px solid rgba(148,163,184,0.3);background:#080d19;color:#93c5fd;font-size:11px;font-family:monospace;" />
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="tp-primary-btn" style="flex:1;" onclick="tpCopyIncognitoUrl()">📋 Copy Login URL</button>
+          <button type="button" class="tp-ghost-btn" onclick="tpOpenIncognitoUrlDirect()">Open in Tab</button>
+        </div>
+        <div style="border-top:1px solid rgba(148,163,184,0.2);padding-top:8px;display:flex;flex-direction:column;gap:6px;">
+          <label style="font-size:11px;font-weight:700;">Or paste Redirect URL / request_token after login:</label>
+          <input id="tpIncognitoTokenInput" type="text" placeholder="https://tradeai-mobile.onrender.com/?request_token=..." style="width:100%;padding:7px 9px;border-radius:7px;border:1px solid rgba(148,163,184,0.3);background:#080d19;color:#f8fafc;font-size:12px;" />
+          <button type="button" class="tp-mini-login-btn connected" style="padding:7px 12px;" onclick="tpSubmitIncognitoToken()">✓ Complete Login</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="tp-toast-wrap" id="tpToasts" aria-live="polite"></div>
 
   <script>
@@ -907,6 +931,6 @@
   </script>
   <script src="/static/lightweight-charts.standalone.production.js"></script>
   <script src="/static/socket.io.min.js"></script>
-  <script src="/static/tradeal_pro.js?v=2.1" defer></script>
+  <script src="/static/tradeal_pro.js?v=2.2" defer></script>
 </body>
 </html>

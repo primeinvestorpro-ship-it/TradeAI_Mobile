@@ -1901,7 +1901,19 @@
         return;
       }
       if (!d.launched_incognito && d.login_url) {
-        window.open(d.login_url, "_blank");
+        if (id !== "primary") {
+          window._tpPendingIncognitoAccId = id;
+          var urlEl = document.getElementById("tpIncognitoLoginUrl");
+          if (urlEl) urlEl.value = d.login_url;
+          var tokEl = document.getElementById("tpIncognitoTokenInput");
+          if (tokEl) tokEl.value = "";
+          var modal = document.getElementById("tpIncognitoLoginModal");
+          if (modal) modal.classList.remove("hidden");
+          var ov = document.getElementById("tpOverlay");
+          if (ov) ov.classList.remove("hidden");
+        } else {
+          window.open(d.login_url, "_blank");
+        }
       }
       setTimeout(function () { if (typeof loadAccounts === "function") loadAccounts(); tpLoadGuardianStatus(); }, 3000);
     }).catch(function (e) { alert("Login request failed: " + e.message); });
@@ -1927,12 +1939,45 @@
   };
 
   window.tpCloseAccountModals = function () {
-    ["tpAddAccountModal", "tpManualTokenModal"].forEach(function (id) {
+    ["tpAddAccountModal", "tpManualTokenModal", "tpIncognitoLoginModal"].forEach(function (id) {
       var m = document.getElementById(id);
       if (m) m.classList.add("hidden");
     });
     var ov = document.getElementById("tpOverlay");
     if (ov) ov.classList.add("hidden");
+  };
+
+  window.tpCopyIncognitoUrl = function () {
+    var url = document.getElementById("tpIncognitoLoginUrl")?.value || "";
+    if (!url) return;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () {
+        alert("Copied! Press Ctrl+Shift+N (Chrome Incognito / Edge InPrivate), paste the URL, and log in as Account 2.");
+      }).catch(function () { prompt("Copy this URL into Incognito / Edge InPrivate:", url); });
+    } else {
+      prompt("Copy this URL into Incognito / Edge InPrivate:", url);
+    }
+  };
+
+  window.tpOpenIncognitoUrlDirect = function () {
+    var url = document.getElementById("tpIncognitoLoginUrl")?.value || "";
+    if (url) window.open(url, "_blank");
+  };
+
+  window.tpSubmitIncognitoToken = function () {
+    var accId = window._tpPendingIncognitoAccId || "acc_2";
+    var tok = (document.getElementById("tpIncognitoTokenInput")?.value || "").trim();
+    if (!tok) { alert("Paste the redirect URL or request_token first."); return; }
+    _tpFetchJsonRetry("/api/login/manual", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ account_id: accId, token_or_url: tok })
+    }).then(function (d) {
+      if (!d.ok) { alert("Login failed: " + (d.error || "error")); return; }
+      window.tpCloseAccountModals();
+      if (typeof loadAccounts === "function") loadAccounts();
+      tpLoadGuardianStatus();
+    });
   };
 
   window.tpOpenAddAccountModal = function () {
