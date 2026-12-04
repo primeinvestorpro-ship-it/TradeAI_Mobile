@@ -2583,6 +2583,17 @@ pro_dashboard.init_pro(
 # Main
 # ---------------------------------------------------------------------------
 
+def _get_lan_ip() -> str:
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
 if __name__ == "__main__":
     os.makedirs(REPORTS_DIR, exist_ok=True)
     _try_restore_session()
@@ -2591,6 +2602,7 @@ if __name__ == "__main__":
     _start_telegram_command_poller()
     host = os.environ.get("HOST", "0.0.0.0")
     local_url = f"http://127.0.0.1:{PORT}"
+    lan_ip = _get_lan_ip()
     threading.Timer(1.2, lambda: webbrowser.open(local_url)).start()
-    print(f"[app] starting StockEdge Options dashboard at {local_url} (LAN: http://192.168.1.43:{PORT})")
+    print(f"[app] starting TradeAIPro dashboard at {local_url} (LAN: http://{lan_ip}:{PORT})")
     socketio.run(app, host=host, port=PORT, allow_unsafe_werkzeug=True)
