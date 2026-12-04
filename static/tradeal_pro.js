@@ -1889,15 +1889,26 @@
     });
   }
 
-  window.tpLoginAccountById = function (accId) {
+  window.tpLoginAccountById = function (accId, forceLogin) {
     var id = accId || "primary";
+    var accounts = (S.accounts && S.accounts.accounts) || [];
+    var existing = accounts.filter(function (a) { return a.id === id; })[0];
+    var forceFlag = (typeof forceLogin === "boolean") ? forceLogin : !!(existing && existing.connected);
+    if (existing && existing.connected && !confirm("Account [" + (existing.label || id) + "] is already connected for today. Re-login?")) {
+      return;
+    }
     _tpFetchJsonRetry("/api/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ account_id: id, force: true, incognito: true, prefer_edge: true })
+      body: JSON.stringify({ account_id: id, force: forceFlag, incognito: true, prefer_edge: true })
     }).then(function (d) {
       if (!d.ok) {
         alert("Login error (" + id + "): " + (d.error || "Configure API key/secret first"));
+        return;
+      }
+      if (d.already_logged_in) {
+        if (typeof loadAccounts === "function") loadAccounts();
+        tpLoadGuardianStatus();
         return;
       }
       if (!d.launched_incognito && d.login_url) {

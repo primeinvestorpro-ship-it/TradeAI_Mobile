@@ -638,25 +638,58 @@ def login():
         acc_entry = STATE["accounts"].get(acc_id, {})
         client = acc_entry.get("client") or (STATE.get("kite_client") if acc_id == "primary" else None)
         is_logged = acc_entry.get("logged_in") or (STATE.get("logged_in") if acc_id == "primary" else False)
-        if not force and client and is_logged:
-            try:
-                prof = client.kite.profile()
-                user_name = prof.get("user_name") or prof.get("user_id") or "Kite User"
-                client._user_name = user_name
-                return jsonify({
-                    "ok": True,
-                    "already_logged_in": True,
-                    "account_id": acc_id,
-                    "login_url": login_url,
-                    "user_name": user_name,
-                    "message": f"Already connected to Kite [{acc_id}] as {user_name}"
-                })
-            except Exception:
-                if acc_id == "primary":
-                    STATE["logged_in"] = False
-                    STATE["kite_client"] = None
-                if acc_id in STATE["accounts"]:
-                    STATE["accounts"][acc_id]["logged_in"] = False
+        if not force:
+            if client and is_logged:
+                try:
+                    prof = client.kite.profile()
+                    user_name = prof.get("user_name") or prof.get("user_id") or "Kite User"
+                    client._user_name = user_name
+                    return jsonify({
+                        "ok": True,
+                        "already_logged_in": True,
+                        "account_id": acc_id,
+                        "login_url": login_url,
+                        "user_name": user_name,
+                        "message": f"Already connected to Kite [{acc_id}] as {user_name}"
+                    })
+                except Exception as prof_exc:
+                    if "TokenException" in type(prof_exc).__name__:
+                        if acc_id == "primary":
+                            STATE["logged_in"] = False
+                            STATE["kite_client"] = None
+                        if acc_id in STATE["accounts"]:
+                            STATE["accounts"][acc_id]["logged_in"] = False
+                    else:
+                        return jsonify({
+                            "ok": True,
+                            "already_logged_in": True,
+                            "account_id": acc_id,
+                            "login_url": login_url,
+                            "user_name": getattr(client, "_user_name", acc_id),
+                            "message": f"Already connected to Kite [{acc_id}]"
+                        })
+            cached_tok = load_cached_access_token(acc_id)
+            if cached_tok:
+                try:
+                    c = KiteClient(acc_settings, log=log, account_id=acc_id)
+                    c.kite.set_access_token(cached_tok)
+                    prof = c.kite.profile()
+                    uname = prof.get("user_name") or prof.get("user_id") or acc_id
+                    c._user_name = uname
+                    if acc_id == "primary":
+                        STATE["kite_client"] = c
+                        STATE["logged_in"] = True
+                    _ensure_guardian_started(c, account_id=acc_id)
+                    return jsonify({
+                        "ok": True,
+                        "already_logged_in": True,
+                        "account_id": acc_id,
+                        "login_url": login_url,
+                        "user_name": uname,
+                        "message": f"Restored today's Kite session [{acc_id}] as {uname}"
+                    })
+                except Exception:
+                    pass
 
     set_callback_result(token=None, error=None)
     socketio.emit("login_status", {"status": "waiting", "source": "redirect", "account_id": acc_id})
@@ -2262,8 +2295,15 @@ def _try_restore_session():
         try:
             client = KiteClient(acc_settings, log=print, account_id=acc_id)
             client.kite.set_access_token(cached_token)
-            prof = client.kite.profile()
-            user_name = prof.get("user_name") or prof.get("user_id") or "Kite User"
+            try:
+                prof = client.kite.profile()
+                user_name = prof.get("user_name") or prof.get("user_id") or acc.get("label") or "Kite User"
+            except Exception as prof_exc:  # noqa: BLE001
+                err_name = type(prof_exc).__name__
+                if "TokenException" in err_name or "PermissionException" in err_name:
+                    raise
+                # Transient network/timeout error — keep today's valid token active
+                user_name = acc.get("label") or "Kite User"
             client._user_name = user_name
             with STATE_LOCK:
                 if acc_id == "primary":

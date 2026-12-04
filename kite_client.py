@@ -119,7 +119,10 @@ def load_cached_access_token(account_id=None):
 
 
 def _today_str():
-    return datetime.date.today().isoformat()
+    """Return the IST Kite trading-day string (resets at 06:00 AM IST when Zerodha expires tokens)."""
+    ist_now = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+    trading_day = (ist_now - datetime.timedelta(hours=6)).date()
+    return trading_day.isoformat()
 
 
 def _build_proxies(proxy_settings):
