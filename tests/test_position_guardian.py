@@ -58,6 +58,7 @@ def test_manual_kite_position_mtm_stop_loss():
         "max_loss": 3000.0,
         "trailing_sl_enabled": False,
         "per_pos_sl_enabled": False,
+        "wick_filter_enabled": False,
     }
     # Existing manual Kite position: Long 60 qty @ 200, LTP drops to 140 => MTM = -3600 (<= -3000)
     client.kite.net_positions = [{
@@ -89,6 +90,7 @@ def test_mtm_trailing_stop_loss_ratchet_and_trigger():
         "trailing_activation": 1500.0,
         "trailing_gap": 750.0,
         "per_pos_sl_enabled": False,
+        "wick_filter_enabled": False,
     }
     # Open Long 30 qty BANKNIFTY @ 400
     pos = {
