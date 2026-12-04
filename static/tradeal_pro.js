@@ -1860,13 +1860,24 @@
   var _tpGdAccountId = "all";
   var _tpGdLastPositions = [];
 
+  function _tpSafeJson(res) {
+    return res.text().then(function (txt) {
+      try {
+        return JSON.parse(txt);
+      } catch (e) {
+        var snippet = (txt || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
+        return { ok: false, error: "Server returned HTTP " + res.status + (snippet ? ": " + snippet : "") };
+      }
+    });
+  }
+
   window.tpLoginAccountById = function (accId) {
     var id = accId || "primary";
     fetch("/api/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ account_id: id, force: true, incognito: true, prefer_edge: true })
-    }).then(function (r) { return r.json(); }).then(function (d) {
+    }).then(_tpSafeJson).then(function (d) {
       if (!d.ok) {
         alert("Login error (" + id + "): " + (d.error || "Configure API key/secret first"));
         return;
@@ -1884,7 +1895,7 @@
     if (!acc) {
       if (idx === 0) { window.tpLoginAccountById("primary"); return; }
       if (idx === 1) {
-        fetch("/api/accounts").then(function (r) { return r.json(); }).then(function (d) {
+        fetch("/api/accounts").then(_tpSafeJson).then(function (d) {
           var list = (d && d.accounts) || [];
           if (list[1]) window.tpLoginAccountById(list[1].id);
           else window.tpOpenAddAccountModal();
@@ -1897,40 +1908,104 @@
     window.tpLoginAccountById(acc.id);
   };
 
+  window.tpCloseAccountModals = function () {
+    ["tpAddAccountModal", "tpManualTokenModal"].forEach(function (id) {
+      var m = document.getElementById(id);
+      if (m) m.classList.add("hidden");
+    });
+    var ov = document.getElementById("tpOverlay");
+    if (ov) ov.classList.add("hidden");
+  };
+
   window.tpOpenAddAccountModal = function () {
-    var label = prompt("Account Label (e.g. Account 2 / Sathish):");
-    if (!label) return;
-    var apiKey = prompt("Kite API Key for " + label + ":");
-    if (!apiKey) return;
-    var apiSecret = prompt("Kite API Secret for " + label + ":");
-    if (!apiSecret) return;
+    var m = document.getElementById("tpAddAccountModal");
+    if (!m) return;
+    var err = document.getElementById("tpAddAccError");
+    if (err) { err.style.display = "none"; err.textContent = ""; }
+    ["tpAddAccLabel", "tpAddAccKey", "tpAddAccSecret"].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) el.value = "";
+    });
+    var lots = document.getElementById("tpAddAccLots");
+    if (lots) lots.value = "1";
+    var live = document.getElementById("tpAddAccLive");
+    if (live) live.checked = true;
+    m.classList.remove("hidden");
+    var ov = document.getElementById("tpOverlay");
+    if (ov) ov.classList.remove("hidden");
+  };
+
+  window.tpSubmitAddAccount = function (andLogin) {
+    var label = (document.getElementById("tpAddAccLabel")?.value || "").trim();
+    var apiKey = (document.getElementById("tpAddAccKey")?.value || "").trim();
+    var apiSecret = (document.getElementById("tpAddAccSecret")?.value || "").trim();
+    var lotMult = parseInt(document.getElementById("tpAddAccLots")?.value || "1", 10) || 1;
+    var isLive = !!(document.getElementById("tpAddAccLive")?.checked);
+    var err = document.getElementById("tpAddAccError");
+    if (!label || !apiKey || !apiSecret) {
+      if (err) { err.textContent = "Please fill Account Label, Kite API Key, and Kite API Secret."; err.style.display = "block"; }
+      return;
+    }
     fetch("/api/accounts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ label: label.trim(), api_key: apiKey.trim(), api_secret: apiSecret.trim(), dry_run: false, lot_multiplier: 1 })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!d.ok) { alert("Failed to add account: " + (d.error || "error")); return; }
-      alert("Added " + label + "! Click Login Kite on Account 2 to connect.");
+      body: JSON.stringify({ label: label, api_key: apiKey, api_secret: apiSecret, dry_run: !isLive, lot_multiplier: lotMult })
+    }).then(_tpSafeJson).then(function (d) {
+      if (!d.ok) {
+        if (err) { err.textContent = d.error || "Failed to save account"; err.style.display = "block"; }
+        return;
+      }
+      window.tpCloseAccountModals();
       if (typeof loadAccounts === "function") loadAccounts();
+      if (andLogin && d.account && d.account.id) {
+        window.tpLoginAccountById(d.account.id);
+      }
+    }).catch(function (e) {
+      if (err) { err.textContent = e.message; err.style.display = "block"; }
     });
   };
 
   window.tpOpenManualTokenModal = function () {
+    var m = document.getElementById("tpManualTokenModal");
+    if (!m) return;
+    var err = document.getElementById("tpManualAccError");
+    if (err) { err.style.display = "none"; err.textContent = ""; }
+    var inp = document.getElementById("tpManualTokenInput");
+    if (inp) inp.value = "";
+    var sel = document.getElementById("tpManualAccSelect");
     var accounts = (S.accounts && S.accounts.accounts) || [];
-    var accList = accounts.map(function (a, i) { return (i + 1) + ": " + (a.label || a.id) + " (" + a.id + ")"; }).join("\n");
-    var accId = prompt("Enter account_id to authenticate (default: primary)\n" + accList, "primary");
-    if (!accId) return;
-    var tok = prompt("Paste Kite redirect URL or request_token for " + accId + ":");
-    if (!tok) return;
+    if (sel) {
+      sel.innerHTML = (accounts.length ? accounts : [{ id: "primary", label: "Primary Kite" }]).map(function (a) {
+        return '<option value="' + esc(a.id) + '">' + esc(a.label || a.id) + " (" + esc(a.id) + ")</option>";
+      }).join("");
+    }
+    m.classList.remove("hidden");
+    var ov = document.getElementById("tpOverlay");
+    if (ov) ov.classList.remove("hidden");
+  };
+
+  window.tpSubmitManualToken = function () {
+    var accId = (document.getElementById("tpManualAccSelect")?.value || "primary").trim();
+    var tok = (document.getElementById("tpManualTokenInput")?.value || "").trim();
+    var err = document.getElementById("tpManualAccError");
+    if (!tok) {
+      if (err) { err.textContent = "Please paste the redirect URL or request_token."; err.style.display = "block"; }
+      return;
+    }
     fetch("/api/login/manual", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ account_id: accId.trim(), token_or_url: tok.trim() })
-    }).then(function (r) { return r.json(); }).then(function (d) {
-      if (!d.ok) { alert("Manual login failed: " + (d.error || "error")); return; }
-      alert("Connected " + (d.user_name || accId) + "!");
+      body: JSON.stringify({ account_id: accId, token_or_url: tok })
+    }).then(_tpSafeJson).then(function (d) {
+      if (!d.ok) {
+        if (err) { err.textContent = d.error || "Manual login failed"; err.style.display = "block"; }
+        return;
+      }
+      window.tpCloseAccountModals();
       if (typeof loadAccounts === "function") loadAccounts();
       tpLoadGuardianStatus();
+    }).catch(function (e) {
+      if (err) { err.textContent = e.message; err.style.display = "block"; }
     });
   };
 

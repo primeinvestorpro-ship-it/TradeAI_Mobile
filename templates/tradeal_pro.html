@@ -853,6 +853,48 @@
     </div>
   </div>
 
+  <div class="tp-modal hidden" id="tpAddAccountModal" role="dialog" aria-modal="true" aria-label="Add Kite Account">
+    <div class="tp-modal-box" style="max-width:440px;">
+      <header><h3>+ Add / Edit Kite Account</h3><button class="tp-icon-btn" onclick="tpCloseAccountModals()">✕</button></header>
+      <div class="tp-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <p style="margin:0;font-size:12px;">Enter all Kite Connect credentials for Account 2 (or another Kite account) at once:</p>
+        <div class="tp-field-row"><label>Account Label</label><input id="tpAddAccLabel" type="text" placeholder="e.g. Sathish / Account 2" /></div>
+        <div class="tp-field-row"><label>Kite API Key</label><input id="tpAddAccKey" type="text" placeholder="Paste Kite API Key" autocomplete="off" /></div>
+        <div class="tp-field-row"><label>Kite API Secret</label><input id="tpAddAccSecret" type="password" placeholder="Paste Kite API Secret" autocomplete="off" /></div>
+        <div class="tp-field-row"><label>Lot Multiplier</label><input id="tpAddAccLots" type="number" min="1" max="50" value="1" /></div>
+        <div class="tp-field-row">
+          <label>Live Orders (vs Paper)</label>
+          <label class="tp-switch"><input id="tpAddAccLive" type="checkbox" checked /><span class="tp-slider"></span></label>
+        </div>
+        <div id="tpAddAccError" style="display:none;color:#fca5a5;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.4);border-radius:7px;padding:6px 10px;font-size:11px;"></div>
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button type="button" class="tp-primary-btn" style="flex:1;" onclick="tpSubmitAddAccount(true)">Save &amp; Login Kite</button>
+          <button type="button" class="tp-ghost-btn" onclick="tpSubmitAddAccount(false)">Save Only</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="tp-modal hidden" id="tpManualTokenModal" role="dialog" aria-modal="true" aria-label="Manual Kite Token Login">
+    <div class="tp-modal-box" style="max-width:440px;">
+      <header><h3>🔑 Manual Token / Redirect URL Login</h3><button class="tp-icon-btn" onclick="tpCloseAccountModals()">✕</button></header>
+      <div class="tp-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div class="tp-field-row">
+          <label>Account</label>
+          <select id="tpManualAccSelect" style="padding:5px 8px;border-radius:6px;border:1px solid rgba(148,163,184,0.3);background:#080d19;color:#f8fafc;font-size:12px;">
+            <option value="primary">Primary Kite (primary)</option>
+          </select>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <label style="font-size:11px;font-weight:700;">Redirect URL or Request Token</label>
+          <textarea id="tpManualTokenInput" rows="3" placeholder="Paste https://tradeai-mobile.onrender.com/?request_token=... or request_token" style="width:100%;padding:8px;border-radius:8px;border:1px solid rgba(148,163,184,0.3);background:#080d19;color:#f8fafc;font-size:12px;"></textarea>
+        </div>
+        <div id="tpManualAccError" style="display:none;color:#fca5a5;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.4);border-radius:7px;padding:6px 10px;font-size:11px;"></div>
+        <button type="button" class="tp-primary-btn" onclick="tpSubmitManualToken()">Connect Account</button>
+      </div>
+    </div>
+  </div>
+
   <div class="tp-toast-wrap" id="tpToasts" aria-live="polite"></div>
 
   <script>
@@ -865,6 +907,6 @@
   </script>
   <script src="/static/lightweight-charts.standalone.production.js"></script>
   <script src="/static/socket.io.min.js"></script>
-  <script src="/static/tradeal_pro.js?v=1.9" defer></script>
+  <script src="/static/tradeal_pro.js?v=2.0" defer></script>
 </body>
 </html>

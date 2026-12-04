@@ -662,7 +662,7 @@ def login():
     socketio.emit("login_status", {"status": "waiting", "source": "redirect", "account_id": acc_id})
 
     launched_browser = None
-    if use_incognito:
+    if use_incognito and not os.environ.get("RENDER"):
         launched_browser = _launch_incognito_browser(login_url, prefer_edge=prefer_edge)
 
     return jsonify({
