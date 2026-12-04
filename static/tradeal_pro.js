@@ -1809,11 +1809,14 @@
       socket.on("disconnect", function () { setConnection("delayed", "Reconnecting"); });
       socket.on("guardian_update", function (state) {
         if (S.accounts && state && state.account_id) {
-          // Refresh the REST snapshot instead of trusting a partial push shape.
-          clearTimeout(S.guardianDebounce);
-          S.guardianDebounce = setTimeout(function () {
-            guard("accounts", api("/api/pro/accounts")).then(function (res) { if (res && res.ok) renderAccounts(res); });
-          }, 1200);
+          var now = Date.now();
+          if (!S._lastGdSocketRefresh || (now - S._lastGdSocketRefresh > 10000)) {
+            S._lastGdSocketRefresh = now;
+            clearTimeout(S.guardianDebounce);
+            S.guardianDebounce = setTimeout(function () {
+              guard("accounts", api("/api/pro/accounts")).then(function (res) { if (res && res.ok) renderAccounts(res); });
+            }, 2500);
+          }
         }
       });
     } catch (e) { /* REST polling still works */ }
@@ -1865,19 +1868,34 @@
       try {
         return JSON.parse(txt);
       } catch (e) {
-        var snippet = (txt || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 140);
-        return { ok: false, error: "Server returned HTTP " + res.status + (snippet ? ": " + snippet : "") };
+        if (res.status === 429) {
+          return { ok: false, status: 429, error: "Rate limited by Render/Cloudflare (HTTP 429) — please wait 3s and retry." };
+        }
+        var snippet = (txt || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120);
+        return { ok: false, status: res.status, error: "Server returned HTTP " + res.status + (snippet ? ": " + snippet : "") };
       }
+    });
+  }
+
+  function _tpFetchJsonRetry(url, opts, attempt) {
+    var n = attempt || 0;
+    return fetch(url, opts).then(function (res) {
+      if (res.status === 429 && n < 2) {
+        return new Promise(function (resolve) {
+          setTimeout(function () { resolve(_tpFetchJsonRetry(url, opts, n + 1)); }, 2500);
+        });
+      }
+      return _tpSafeJson(res);
     });
   }
 
   window.tpLoginAccountById = function (accId) {
     var id = accId || "primary";
-    fetch("/api/login", {
+    _tpFetchJsonRetry("/api/login", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ account_id: id, force: true, incognito: true, prefer_edge: true })
-    }).then(_tpSafeJson).then(function (d) {
+    }).then(function (d) {
       if (!d.ok) {
         alert("Login error (" + id + "): " + (d.error || "Configure API key/secret first"));
         return;
@@ -1946,11 +1964,11 @@
       if (err) { err.textContent = "Please fill Account Label, Kite API Key, and Kite API Secret."; err.style.display = "block"; }
       return;
     }
-    fetch("/api/accounts", {
+    _tpFetchJsonRetry("/api/accounts", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ label: label, api_key: apiKey, api_secret: apiSecret, dry_run: !isLive, lot_multiplier: lotMult })
-    }).then(_tpSafeJson).then(function (d) {
+    }).then(function (d) {
       if (!d.ok) {
         if (err) { err.textContent = d.error || "Failed to save account"; err.style.display = "block"; }
         return;
@@ -2163,8 +2181,8 @@
     }).then(function () { tpLoadGuardianStatus(); });
   };
 
-  setTimeout(tpLoadGuardianStatus, 1200);
-  setInterval(tpLoadGuardianStatus, 3000);
+  setTimeout(tpLoadGuardianStatus, 1800);
+  setInterval(function () { if (!document.hidden) tpLoadGuardianStatus(); }, 12000);
 
   /* ------------------------------------------------------------------ */
   /* TradeAIPro: View Mode Switcher & Strategy E/F/G Scanner + Alerts   */
@@ -2259,6 +2277,6 @@
     });
   };
 
-  setTimeout(tpLoadEfgScanner, 1600);
-  setInterval(tpLoadEfgScanner, 15000);
+  setTimeout(tpLoadEfgScanner, 2400);
+  setInterval(function () { if (!document.hidden) tpLoadEfgScanner(); }, 30000);
 })();
