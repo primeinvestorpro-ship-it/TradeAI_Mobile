@@ -1,0 +1,40 @@
+{
+  "date": "2026-12-04",
+  "updated_at": "2026-12-04 16:18:08",
+  "combined_pnl": -39536.25,
+  "total_trades": 1,
+  "overall_win_rate": 0.0,
+  "accounts": [
+    {
+      "account_id": "primary",
+      "user_name": "Ramesh Dharavat",
+      "day_pnl": -39536.25,
+      "trade_count": 1,
+      "wins": 0,
+      "losses": 1,
+      "win_rate": 0.0,
+      "trades": [
+        {
+          "tradingsymbol": "NIFTY26D0825550PE",
+          "side": "LONG",
+          "qty": 325,
+          "entry_time": "2026-12-04 10:05:06",
+          "exit_time": "2026-12-04 15:16:12",
+          "entry_price": 174.7,
+          "exit_price": 53.05,
+          "pnl": -39536.25,
+          "order_type": "MARKET"
+        }
+      ],
+      "events": []
+    }
+  ],
+  "what_was_done": [
+    "Executed 1 closed trade(s): 0 win(s), 1 loss(es).",
+    "Best trade: NIFTY26D0825550PE (Ramesh Dharavat) +₹-39,536.25 | Worst: NIFTY26D0825550PE (Ramesh Dharavat) ₹-39,536.25."
+  ],
+  "what_to_do": [
+    "Continue following Runner Target + Trailing SL discipline and stick to A+ setups."
+  ],
+  "user_notes": ""
+}
