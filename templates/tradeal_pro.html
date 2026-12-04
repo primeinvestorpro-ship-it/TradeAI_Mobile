@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/tradeal_pro.css?v=1.6" />
+  <link rel="stylesheet" href="/static/tradeal_pro.css?v=1.7" />
 </head>
 <body>
   <svg class="icon-sprite" aria-hidden="true" focusable="false">
@@ -922,6 +922,32 @@
     </div>
   </div>
 
+  <div class="tp-modal hidden" id="tpManualOptOrderModal" role="dialog" aria-modal="true" aria-label="Manual Option Order">
+    <div class="tp-modal-box" style="max-width:430px;">
+      <header><h3 id="tpOptOrdTitle">Place Option Order</h3><button class="tp-icon-btn" onclick="tpCloseAccountModals()">✕</button></header>
+      <div class="tp-modal-body" style="display:flex;flex-direction:column;gap:10px;">
+        <div id="tpOptOrdSummary" style="padding:8px 10px;border-radius:8px;border:1px solid rgba(148,163,184,0.25);background:rgba(15,23,42,0.55);font-size:12px;line-height:1.5;"></div>
+        <div class="tp-field-row">
+          <label>Account</label>
+          <select id="tpOptOrdAccount" style="padding:5px 8px;border-radius:6px;border:1px solid rgba(148,163,184,0.3);background:#080d19;color:#f8fafc;font-size:12px;">
+            <option value="all">⚡ Both Accounts (All Connected)</option>
+            <option value="primary">Primary Kite (primary)</option>
+          </select>
+        </div>
+        <div class="tp-field-row">
+          <label>Lots <span id="tpOptOrdLotInfo" class="muted" style="font-size:10px;"></span></label>
+          <input id="tpOptOrdLots" type="number" min="1" max="100" value="1" oninput="tpUpdateChainOrderQty()" />
+        </div>
+        <div id="tpOptOrdQtyLine" style="font-size:11px;color:#93c5fd;font-weight:700;text-align:right;"></div>
+        <div id="tpOptOrdError" style="display:none;color:#fca5a5;background:rgba(239,68,68,0.16);border:1px solid rgba(239,68,68,0.4);border-radius:7px;padding:6px 10px;font-size:11px;"></div>
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button type="button" id="tpOptOrdConfirmBtn" class="tp-primary-btn" style="flex:1;" onclick="tpConfirmChainOrder()">Confirm &amp; Place Order</button>
+          <button type="button" class="tp-ghost-btn" onclick="tpCloseAccountModals()">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="tp-toast-wrap" id="tpToasts" aria-live="polite"></div>
 
   <script>
@@ -934,6 +960,6 @@
   </script>
   <script src="/static/lightweight-charts.standalone.production.js"></script>
   <script src="/static/socket.io.min.js"></script>
-  <script src="/static/tradeal_pro.js?v=2.6" defer></script>
+  <script src="/static/tradeal_pro.js?v=2.7" defer></script>
 </body>
 </html>

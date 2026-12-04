@@ -783,6 +783,17 @@
     return '<td class="' + extraCls + '">' + fmtCell(value, fmt) + "</td>";
   }
 
+  function ltpOrderCellHtml(ltpVal, sideCls, ticker, optType, strike, tradingsymbol, expiry, lotSize) {
+    var pxTxt = fmtCell(ltpVal, "price");
+    var args = [ticker, optType, strike, tradingsymbol || "", expiry || "", ltpVal || 0, lotSize || 1]
+      .map(function (v) { return "'" + String(v).replace(/'/g, "\\'") + "'"; }).join(",");
+    return '<td class="tp-oc-ltp-cell ' + sideCls + '">' + pxTxt +
+      '<span class="tp-oc-bs-wrap">' +
+      '<button type="button" class="tp-oc-b" title="Buy ' + esc(optType) + '" onclick="event.stopPropagation();tpOpenChainOrderModal(\'BUY\',' + args + ')">B</button>' +
+      '<button type="button" class="tp-oc-s" title="Sell ' + esc(optType) + '" onclick="event.stopPropagation();tpOpenChainOrderModal(\'SELL\',' + args + ')">S</button>' +
+      "</span></td>";
+  }
+
   function oiCellHtml(value, maxOi, extraCls) {
     var n = num(value);
     var width = n !== null && maxOi > 0 ? Math.max(2, Math.min(100, (Math.abs(n) / maxOi) * 100)) : 0;
@@ -883,6 +894,7 @@
           if (c.key === "oi") html += oiCellHtml(ce.oi, maxOi, "tp-call-side");
           else if (c.key === "bid") html += chainCellHtml(ce.bid, "price", "tp-call-side tp-bid");
           else if (c.key === "ask") html += chainCellHtml(ce.ask, "price", "tp-call-side tp-ask");
+          else if (c.key === "ltp") html += ltpOrderCellHtml(ce.ltp, "tp-call-side", chain.ticker || S.ticker, "CE", r.strike, ce.tradingsymbol || "", chain.nearest_expiry || S.expiry || "", chain.lot_size || 1);
           else html += chainCellHtml(ce[c.key], c.fmt, "tp-call-side");
         });
       }
@@ -893,6 +905,7 @@
           if (c.key === "oi") html += oiCellHtml(pe.oi, maxOi, "tp-put-side");
           else if (c.key === "bid") html += chainCellHtml(pe.bid, "price", "tp-put-side tp-bid");
           else if (c.key === "ask") html += chainCellHtml(pe.ask, "price", "tp-put-side tp-ask");
+          else if (c.key === "ltp") html += ltpOrderCellHtml(pe.ltp, "tp-put-side", chain.ticker || S.ticker, "PE", r.strike, pe.tradingsymbol || "", chain.nearest_expiry || S.expiry || "", chain.lot_size || 1);
           else html += chainCellHtml(pe[c.key], c.fmt, "tp-put-side");
         });
       }
@@ -1967,12 +1980,110 @@
   };
 
   window.tpCloseAccountModals = function () {
-    ["tpAddAccountModal", "tpManualTokenModal", "tpIncognitoLoginModal"].forEach(function (id) {
+    ["tpAddAccountModal", "tpManualTokenModal", "tpIncognitoLoginModal", "tpManualOptOrderModal"].forEach(function (id) {
       var m = document.getElementById(id);
       if (m) m.classList.add("hidden");
     });
     var ov = document.getElementById("tpOverlay");
     if (ov) ov.classList.add("hidden");
+  };
+
+  window.tpOpenChainOrderModal = function (txnType, ticker, optType, strike, tradingsymbol, expiry, ltp, lotSize) {
+    var lotN = parseInt(lotSize, 10) || 1;
+    window._tpPendingChainOrd = {
+      txnType: txnType,
+      ticker: ticker,
+      optType: optType,
+      strike: Number(strike),
+      tradingsymbol: tradingsymbol,
+      expiry: expiry,
+      ltp: Number(ltp || 0),
+      lotSize: lotN
+    };
+    var isBuy = txnType === "BUY";
+    setText("tpOptOrdTitle", (isBuy ? "▲ BUY " : "▼ SELL ") + ticker + " " + strike + " " + optType);
+    var sumEl = document.getElementById("tpOptOrdSummary");
+    if (sumEl) {
+      sumEl.innerHTML = '<div><strong>Contract:</strong> ' + esc(tradingsymbol || (ticker + " " + strike + " " + optType)) + "</div>" +
+        '<div><strong>Expiry:</strong> ' + esc(expiry || "—") + ' · <strong>LTP:</strong> ₹' + fmtNum(ltp || 0, 2) + "</div>" +
+        '<div><strong>Side:</strong> <span style="color:' + (isBuy ? "#10b981" : "#ef4444") + ';font-weight:800;">' + txnType + " (MIS · MARKET)</span></div>";
+    }
+    var accSel = document.getElementById("tpOptOrdAccount");
+    if (accSel) {
+      var accounts = (S.accounts && S.accounts.accounts) || [];
+      var opts = [];
+      if (accounts.length > 1) {
+        opts.push('<option value="all">⚡ Both Accounts (' + accounts.map(function (a) { return esc(a.label || a.id); }).join(" + ") + ")</option>");
+      }
+      (accounts.length ? accounts : [{ id: "primary", label: "Primary Kite" }]).forEach(function (a) {
+        opts.push('<option value="' + esc(a.id) + '">' + esc(a.label || a.id) + (a.connected ? " ✓" : " (Offline)") + "</option>");
+      });
+      accSel.innerHTML = opts.join("");
+    }
+    var lotsEl = document.getElementById("tpOptOrdLots");
+    if (lotsEl) lotsEl.value = "1";
+    setText("tpOptOrdLotInfo", "(1 lot = " + lotN + ")");
+    var errEl = document.getElementById("tpOptOrdError");
+    if (errEl) { errEl.style.display = "none"; errEl.textContent = ""; }
+    var btn = document.getElementById("tpOptOrdConfirmBtn");
+    if (btn) {
+      btn.textContent = (isBuy ? "▲ Confirm BUY" : "▼ Confirm SELL");
+      btn.style.background = isBuy ? "#10b981" : "#ef4444";
+      btn.disabled = false;
+    }
+    window.tpUpdateChainOrderQty();
+    var modal = document.getElementById("tpManualOptOrderModal");
+    if (modal) modal.classList.remove("hidden");
+    var ov = document.getElementById("tpOverlay");
+    if (ov) ov.classList.remove("hidden");
+  };
+
+  window.tpUpdateChainOrderQty = function () {
+    var o = window._tpPendingChainOrd;
+    if (!o) return;
+    var lots = Math.max(1, parseInt(document.getElementById("tpOptOrdLots")?.value || "1", 10) || 1);
+    var qty = lots * (o.lotSize || 1);
+    var est = o.ltp > 0 ? " · Est. Value: ₹" + fmtNum(qty * o.ltp, 0) : "";
+    setText("tpOptOrdQtyLine", "Total Quantity: " + qty + " (" + lots + " lot" + (lots > 1 ? "s" : "") + ")" + est);
+  };
+
+  window.tpConfirmChainOrder = function () {
+    var o = window._tpPendingChainOrd;
+    if (!o) return;
+    var accId = (document.getElementById("tpOptOrdAccount")?.value || "primary").trim();
+    var lots = Math.max(1, parseInt(document.getElementById("tpOptOrdLots")?.value || "1", 10) || 1);
+    var qty = lots * (o.lotSize || 1);
+    var errEl = document.getElementById("tpOptOrdError");
+    var btn = document.getElementById("tpOptOrdConfirmBtn");
+    if (btn) btn.disabled = true;
+    _tpFetchJsonRetry("/api/option/manual_order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ticker: o.ticker,
+        option_type: o.optType,
+        strike: o.strike,
+        tradingsymbol: o.tradingsymbol,
+        expiry: o.expiry,
+        transaction_type: o.txnType,
+        lots: lots,
+        quantity: qty,
+        account_id: accId
+      })
+    }).then(function (d) {
+      if (btn) btn.disabled = false;
+      if (!d.ok) {
+        if (errEl) { errEl.textContent = d.error || "Order failed"; errEl.style.display = "block"; }
+        return;
+      }
+      window.tpCloseAccountModals();
+      if (typeof toast === "function") toast("✓ " + o.txnType + " " + qty + " × " + (o.tradingsymbol || o.ticker) + " (" + (d.order_id || "OK") + ")", "success");
+      tpLoadGuardianStatus();
+      if (typeof loadAccounts === "function") loadAccounts();
+    }).catch(function (e) {
+      if (btn) btn.disabled = false;
+      if (errEl) { errEl.textContent = e.message; errEl.style.display = "block"; }
+    });
   };
 
   window.tpCopyIncognitoUrl = function () {

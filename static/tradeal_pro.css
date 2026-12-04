@@ -1025,3 +1025,16 @@ body.tp-sidebar-collapsed .tp-side-mode { flex: none; width: 100%; }
 }
 .tp-switch input:checked + .tp-slider { background: #10b981; }
 .tp-switch input:checked + .tp-slider:before { transform: translateX(16px); }
+
+/* Compact Option Chain Buy/Sell Pills */
+.tp-oc-ltp-cell { white-space: nowrap; }
+.tp-oc-bs-wrap { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; vertical-align: middle; }
+.tp-oc-b, .tp-oc-s {
+  border: 1px solid transparent; border-radius: 4px; padding: 1px 5px;
+  font-size: 9px; font-weight: 800; line-height: 1.3; cursor: pointer;
+  transition: opacity .15s, transform .1s;
+}
+.tp-oc-b { background: rgba(16,185,129,.22); color: #34d399; border-color: rgba(16,185,129,.45); }
+.tp-oc-b:hover { background: #10b981; color: #fff; }
+.tp-oc-s { background: rgba(239,68,68,.22); color: #f87171; border-color: rgba(239,68,68,.45); }
+.tp-oc-s:hover { background: #ef4444; color: #fff; }
