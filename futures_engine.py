@@ -699,6 +699,24 @@ def compute_market_regime(
     }
 
 
+_OI_SNAPSHOT_LOCK = threading.Lock()
+
+
+def _top_depth_price(quote: dict, side: str):
+    """Best bid/ask from a Kite quote or FULL-mode tick. None if unavailable."""
+    if not isinstance(quote, dict):
+        return None
+    depth = quote.get("depth") or {}
+    levels = depth.get(side) or []
+    if not levels:
+        return None
+    try:
+        price = levels[0].get("price")
+        return float(price) if price is not None else None
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
 def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, settings: dict = None, log=print, target_expiry: str = None, force_live: bool = False, strikes_n: int = 5) -> dict:
     """
     Fetches the NFO/BFO option chain for ticker (stock or index, including SENSEX/BANKEX),
@@ -789,6 +807,28 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
     strike_oi_data = {s: {"CE": 0, "PE": 0} for s in target_strikes}
     strike_vol_data = {s: {"CE": 0, "PE": 0} for s in target_strikes}
     strike_ltp_data = {s: {"CE": 0.0, "PE": 0.0} for s in target_strikes}
+    strike_bid_data = {s: {"CE": None, "PE": None} for s in target_strikes}
+    strike_ask_data = {s: {"CE": None, "PE": None} for s in target_strikes}
+    strike_prev_oi_data = {s: {"CE": None, "PE": None} for s in target_strikes}
+    strike_prev_oi_ts = {s: {"CE": None, "PE": None} for s in target_strikes}
+    strike_prev_ltp_data = {s: {"CE": None, "PE": None} for s in target_strikes}
+
+    # Intraday OI change is measured against the previous server snapshot for
+    # the same contract.  This is intentional: Kite's quote payload does not
+    # expose prior-day OI for every strike, and we never invent a change.
+    expiry_key = str(nearest_expiry)
+    with _OI_SNAPSHOT_LOCK:
+        snapshot_store = getattr(build_option_chain_data, "_oi_snapshot_cache", None)
+        if snapshot_store is None:
+            snapshot_store = {}
+            build_option_chain_data._oi_snapshot_cache = snapshot_store
+        for t in tokens:
+            s, opt_type, tradingsymbol = token_meta[t]
+            snap = snapshot_store.get((ticker.upper(), expiry_key, s, opt_type))
+            if snap:
+                strike_prev_oi_data[s][opt_type] = snap.get("oi")
+                strike_prev_oi_ts[s][opt_type] = snap.get("ts")
+                strike_prev_ltp_data[s][opt_type] = snap.get("ltp")
 
     for t in tokens:
         s, opt_type, tradingsymbol = token_meta[t]
@@ -797,11 +837,25 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
             strike_oi_data[s][opt_type] = tick.get("oi") or 0
             strike_vol_data[s][opt_type] = tick.get("volume_traded") or 0
             strike_ltp_data[s][opt_type] = tick.get("last_price") or 0.0
+            strike_bid_data[s][opt_type] = _top_depth_price(tick, "buy")
+            strike_ask_data[s][opt_type] = _top_depth_price(tick, "sell")
         else:
             q = fallback_quotes.get(f"{deriv_exch}:{tradingsymbol}") or {}
             strike_oi_data[s][opt_type] = q.get("oi") or 0
             strike_vol_data[s][opt_type] = q.get("volume") or 0
             strike_ltp_data[s][opt_type] = q.get("last_price") or 0.0
+            strike_bid_data[s][opt_type] = _top_depth_price(q, "buy")
+            strike_ask_data[s][opt_type] = _top_depth_price(q, "sell")
+
+    with _OI_SNAPSHOT_LOCK:
+        snap_ts = time.time()
+        for t in tokens:
+            s, opt_type, tradingsymbol = token_meta[t]
+            build_option_chain_data._oi_snapshot_cache[(ticker.upper(), expiry_key, s, opt_type)] = {
+                "oi": strike_oi_data[s][opt_type],
+                "ltp": strike_ltp_data[s][opt_type],
+                "ts": snap_ts,
+            }
 
     oi_walls = option_signal.compute_oi_walls(strike_oi_data, atm_strike)
 
@@ -898,44 +952,71 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
         pe_price = strike_ltp_data.get(s, {}).get("PE", 0.0)
         pe_instr = instruments_by_strike.get(s, {}).get("PE") or {}
 
-        ce_greeks = {"iv": None, "delta": None, "theta": None, "gamma": None, "vega": None}
-        pe_greeks = {"iv": None, "delta": None, "theta": None, "gamma": None, "vega": None}
+        ce_greeks = {"iv": None, "delta": None, "theta": None, "gamma": None, "vega": None, "rho": None}
+        pe_greeks = {"iv": None, "delta": None, "theta": None, "gamma": None, "vega": None, "rho": None}
         if _ae is not None and spot_price > 0:
             try:
                 if ce_price and ce_price > 0:
                     iv_c = _ae._implied_vol_black76(spot_price, s, T_years, ce_price, "CE")
-                    gc = _ae._black76_greeks(spot_price, s, T_years, iv_c, "CE")
-                    ce_greeks = {
-                        "iv": round(iv_c * 100.0, 2),
-                        "delta": round(gc["delta"], 3),
-                        "theta": round(gc["theta_per_day"], 2),
-                        "gamma": round(gc["gamma"], 5),
-                        "vega": round(gc["vega_per_1pct"], 2),
-                    }
-                    if s == atm_strike:
-                        atm_ce_iv = ce_greeks["iv"]
+                    if iv_c is not None and iv_c > 0:
+                        gc = _ae._black76_greeks(spot_price, s, T_years, iv_c, "CE")
+                        ce_greeks = {
+                            "iv": round(iv_c * 100.0, 2),
+                            "delta": round(gc["delta"], 3),
+                            "theta": round(gc["theta_per_day"], 2),
+                            "gamma": round(gc["gamma"], 5),
+                            "vega": round(gc["vega_per_1pct"], 2),
+                            "rho": round(gc.get("rho_per_1pct", 0.0), 3),
+                        }
+                        if s == atm_strike:
+                            atm_ce_iv = ce_greeks["iv"]
                 if pe_price and pe_price > 0:
                     iv_p = _ae._implied_vol_black76(spot_price, s, T_years, pe_price, "PE")
-                    gp = _ae._black76_greeks(spot_price, s, T_years, iv_p, "PE")
-                    pe_greeks = {
-                        "iv": round(iv_p * 100.0, 2),
-                        "delta": round(gp["delta"], 3),
-                        "theta": round(gp["theta_per_day"], 2),
-                        "gamma": round(gp["gamma"], 5),
-                        "vega": round(gp["vega_per_1pct"], 2),
-                    }
-                    if s == atm_strike:
-                        atm_pe_iv = pe_greeks["iv"]
+                    if iv_p is not None and iv_p > 0:
+                        gp = _ae._black76_greeks(spot_price, s, T_years, iv_p, "PE")
+                        pe_greeks = {
+                            "iv": round(iv_p * 100.0, 2),
+                            "delta": round(gp["delta"], 3),
+                            "theta": round(gp["theta_per_day"], 2),
+                            "gamma": round(gp["gamma"], 5),
+                            "vega": round(gp["vega_per_1pct"], 2),
+                            "rho": round(gp.get("rho_per_1pct", 0.0), 3),
+                        }
+                        if s == atm_strike:
+                            atm_pe_iv = pe_greeks["iv"]
             except Exception:
                 pass
+
+        def _change(cur_oi, prev_oi):
+            cur = float(cur_oi or 0)
+            prev = None if prev_oi is None else float(prev_oi)
+            if prev is None:
+                return None, None
+            chg = cur - prev
+            return chg, (round((chg / prev) * 100.0, 2) if prev > 0 else None)
+
+        ce_chg, ce_chg_pct = _change(ce_oi, strike_prev_oi_data[s]["CE"])
+        pe_chg, pe_chg_pct = _change(pe_oi, strike_prev_oi_data[s]["PE"])
 
         rows.append({
             "strike": s,
             "is_atm": (s == atm_strike),
             "is_resistance": (s == res_strike),
             "is_support": (s == sup_strike),
-            "ce": {"oi": ce_oi, "volume": ce_vol, "ltp": ce_price, "tradingsymbol": ce_instr.get("tradingsymbol", ""), **ce_greeks},
-            "pe": {"oi": pe_oi, "volume": pe_vol, "ltp": pe_price, "tradingsymbol": pe_instr.get("tradingsymbol", ""), **pe_greeks},
+            "ce": {
+                "oi": ce_oi, "change_oi": ce_chg, "change_oi_pct": ce_chg_pct,
+                "volume": ce_vol, "ltp": ce_price, "prev_ltp": strike_prev_ltp_data[s]["CE"],
+                "bid": strike_bid_data[s]["CE"], "ask": strike_ask_data[s]["CE"],
+                "tradingsymbol": ce_instr.get("tradingsymbol", ""), **ce_greeks,
+            },
+            "pe": {
+                "oi": pe_oi, "change_oi": pe_chg, "change_oi_pct": pe_chg_pct,
+                "volume": pe_vol, "ltp": pe_price, "prev_ltp": strike_prev_ltp_data[s]["PE"],
+                "bid": strike_bid_data[s]["PE"], "ask": strike_ask_data[s]["PE"],
+                "tradingsymbol": pe_instr.get("tradingsymbol", ""), **pe_greeks,
+            },
+            "change_oi_basis": "previous server snapshot",
+            "previous_snapshot_ts": strike_prev_oi_ts[s]["CE"] or strike_prev_oi_ts[s]["PE"],
         })
 
     # Max Pain calculation across target_strikes
@@ -959,7 +1040,10 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
 
     atm_iv_vals = [v for v in (atm_ce_iv, atm_pe_iv) if v is not None]
     atm_iv = round(sum(atm_iv_vals) / len(atm_iv_vals), 2) if atm_iv_vals else None
-    iv_percentile = round(max(5.0, min(98.0, ((atm_iv - 9.0) / 18.0) * 100.0)), 1) if atm_iv is not None else None
+    # IV rank/percentile are intentionally NOT synthesised from a fixed range.
+    # The pro dashboard enriches these fields from real stored IV samples.
+    iv_percentile = None
+    iv_rank = None
 
     spot_candles = None
     if not hasattr(build_option_chain_data, "_candles_cache"):
@@ -1022,7 +1106,9 @@ def build_option_chain_data(kite_client, ticker: str, spot_price: float = None, 
         "atm_strike": atm_strike,
         "max_pain": max_pain_strike,
         "atm_iv": atm_iv,
+        "iv_rank": iv_rank,
         "iv_percentile": iv_percentile,
+        "iv_percentile_basis": "requires observed IV history",
         "spot_price": spot_price,
         "futures_price": futures_price,
         "pcr": oi_result["pcr"],

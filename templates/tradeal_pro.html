@@ -1,0 +1,846 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="tradeal-dark" data-density="compact">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradeAIPro — NSE Options Intelligence</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/tradeal_pro.css?v=1.5" />
+</head>
+<body>
+  <svg class="icon-sprite" aria-hidden="true" focusable="false">
+    <symbol id="i-dashboard" viewBox="0 0 24 24"><path d="M4 4h6v7H4zM14 4h6v4h-6zM14 12h6v8h-6zM4 15h6v5H4z"/></symbol>
+    <symbol id="i-chain" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16M8 3v6M16 9v6M10 15v6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-oi" viewBox="0 0 24 24"><path d="M5 19V9M10 19V5M15 19v-7M20 19V3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-market" viewBox="0 0 24 24"><path d="M3 17l5-6 4 3 7-8M14 6h5v5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-iv" viewBox="0 0 24 24"><path d="M3 14c3 0 3-7 6-7s3 12 6 12 3-9 6-9" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"/></symbol>
+    <symbol id="i-greeks" viewBox="0 0 24 24"><path d="M5 18c4-11 6-11 10 0M8 14h8M18 5v14M16 7h4M16 17h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-strategy" viewBox="0 0 24 24"><path d="M4 18l6-12 5 9 5-7M4 21h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M7 16l4-5 3 2 5-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-portfolio" viewBox="0 0 24 24"><path d="M4 8h16v11H4zM9 8V5h6v3M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-accounts" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 20c.4-4 2.3-6 5.5-6s5.1 2 5.5 6M16 5.5a3 3 0 010 5.8M17 14c2.5.3 4 2.2 4.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+    <symbol id="i-alert" viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2.5V10a4.5 4.5 0 00-9 0v4.5zM10 20h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-report" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v5h5M9 12h6M9 16h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
+    <symbol id="i-settings" viewBox="0 0 24 24"><path d="M12 8.5A3.5 3.5 0 1012 15.5 3.5 3.5 0 0012 8.5z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19 13.4l1.5.8-1.8 3.1-1.6-.7a7 7 0 01-1.8 1l-.2 1.8h-3.6l-.2-1.8a7 7 0 01-1.8-1l-1.6.7-1.8-3.1 1.5-.8a7 7 0 010-2.1l-1.5-.8 1.8-3.1 1.6.7a7 7 0 011.8-1l.2-1.8h3.6l.2 1.8a7 7 0 011.8 1l1.6-.7 1.8 3.1-1.5.8a7 7 0 010 2.1z" fill="none" stroke="currentColor" stroke-width="1.2" stroke-linejoin="round"/></symbol>
+    <symbol id="i-learning" viewBox="0 0 24 24"><path d="M3 6l9-3 9 3-9 3zM6 8.5V14c0 2 2.7 3.5 6 3.5s6-1.5 6-3.5V8.5M21 7v6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15 15l5 5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+    <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 17h12l-1.6-2.7V10a4.4 4.4 0 10-8.8 0v4.3zM10 20h4" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+    <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 6.7M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M8 10l4 4 4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow-up" viewBox="0 0 24 24"><path d="M12 20V5M6 11l6-6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-arrow-down" viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-external" viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 13v6H5V6h6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 11v6M12 7.5v.2" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></symbol>
+  </svg>
+
+  <div class="tp-app" id="tpApp">
+    <!-- ── TOP NAVIGATION ─────────────────────────────────────────────── -->
+    <header class="tp-header">
+      <div class="tp-brand">
+        <div class="tp-logo" aria-hidden="true">
+          <svg viewBox="0 0 44 44"><rect x="4" y="21" width="7" height="15" rx="1.5" fill="#ef4444"/><rect x="6.5" y="17" width="2" height="24" fill="#ef4444"/><rect x="15" y="13" width="7" height="21" rx="1.5" fill="#22c55e"/><rect x="17.5" y="9" width="2" height="29" fill="#22c55e"/><rect x="26" y="7" width="7" height="25" rx="1.5" fill="#22c55e"/><rect x="28.5" y="4" width="2" height="32" fill="#22c55e"/><path d="M4 38h36" stroke="#f59e0b" stroke-width="2" stroke-linecap="round"/><path d="M8 33l9-8 7 3 12-13" fill="none" stroke="#f59e0b" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </div>
+        <div class="tp-brand-text">
+          <div class="tp-brand-name">TradeAI<span>Pro</span></div>
+          <div class="tp-brand-tag">Trade Smarter · Grow Stronger</div>
+        </div>
+      </div>
+
+      <div class="tp-search" id="tpSearchWrap">
+        <svg class="icon"><use href="#i-search"></use></svg>
+        <input id="tpSearchInput" type="text" autocomplete="off" maxlength="32"
+               placeholder="Search for stocks, indices, or options..." aria-label="Search stocks, indices or options" />
+        <kbd>⌘ K</kbd>
+        <div class="tp-search-results hidden" id="tpSearchResults" role="listbox" aria-label="Search results"></div>
+      </div>
+
+      <div class="tp-header-actions">
+        <label class="tp-exchange">
+          <span class="sr-only">Exchange</span>
+          <select id="tpExchange">
+            <option value="NSE">NSE</option>
+            <option value="BSE">BSE</option>
+          </select>
+          <svg class="icon"><use href="#i-chevron"></use></svg>
+        </label>
+        <span class="tp-live-pill" id="tpMarketStatus"><span class="dot"></span><span>NSE Live</span></span>
+        <span class="tp-clock" id="tpClock">--:--:--</span>
+        <span class="tp-conn" id="tpConnection" title="Data connection">
+          <span class="tp-conn-dot"></span><span>Connecting</span>
+        </span>
+        <button class="tp-icon-btn" id="tpBellBtn" aria-label="Notifications">
+          <svg class="icon"><use href="#i-bell"></use></svg>
+          <span class="tp-badge hidden" id="tpBellBadge">0</span>
+        </button>
+        <button class="tp-icon-btn" id="tpSettingsBtn" aria-label="Settings">
+          <svg class="icon"><use href="#i-settings"></use></svg>
+        </button>
+        <button class="tp-profile" id="tpProfileBtn" aria-label="Profile and appearance">
+          <span class="tp-avatar">P</span>
+          <span class="tp-profile-name">{{ user_name or 'Trader' }}</span>
+          <svg class="icon"><use href="#i-chevron"></use></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- ── SIDEBAR ─────────────────────────────────────────────────────── -->
+    <aside class="tp-sidebar" id="tpSidebar">
+      <button class="tp-collapse" id="tpCollapseBtn" aria-label="Collapse sidebar" title="Collapse / expand sidebar">
+        <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </button>
+
+      <nav class="tp-nav" aria-label="Primary">
+        <button class="tp-nav-item active" data-nav="dashboard" data-target="top">
+          <svg class="icon"><use href="#i-dashboard"></use></svg><span>Dashboard</span>
+        </button>
+        <button class="tp-nav-item" data-nav="option-chain" data-target="option-chain-card">
+          <svg class="icon"><use href="#i-chain"></use></svg><span>Option Chain</span>
+        </button>
+        <button class="tp-nav-item" data-nav="oi" data-target="oi-intelligence">
+          <svg class="icon"><use href="#i-oi"></use></svg><span>OI Intelligence</span>
+        </button>
+        <button class="tp-nav-item" data-nav="market" data-target="market-analytics">
+          <svg class="icon"><use href="#i-market"></use></svg><span>Market Overview</span>
+        </button>
+        <button class="tp-nav-item" data-nav="iv" data-target="iv-analytics">
+          <svg class="icon"><use href="#i-iv"></use></svg><span>IV Analytics</span>
+        </button>
+        <button class="tp-nav-item" data-nav="greeks" data-target="greeks-analytics">
+          <svg class="icon"><use href="#i-greeks"></use></svg><span>Greeks Analytics</span>
+        </button>
+        <button class="tp-nav-item" data-nav="strategy" data-target="strategy-analytics">
+          <svg class="icon"><use href="#i-strategy"></use></svg><span>Strategy Builder</span>
+        </button>
+        <button class="tp-nav-item" data-nav="charts" data-target="charts-analytics">
+          <svg class="icon"><use href="#i-chart"></use></svg><span>Charts</span>
+        </button>
+        <button class="tp-nav-item" data-nav="portfolio" data-target="portfolio-snapshot">
+          <svg class="icon"><use href="#i-portfolio"></use></svg><span>Portfolio</span>
+        </button>
+        <button class="tp-nav-item" data-nav="accounts" data-target="multi-account">
+          <svg class="icon"><use href="#i-accounts"></use></svg><span>Multi-Account</span>
+        </button>
+        <button class="tp-nav-item" data-nav="alerts" data-target="alerts-center">
+          <svg class="icon"><use href="#i-alert"></use></svg><span>Alerts</span>
+        </button>
+        <button class="tp-nav-item" data-nav="reports" data-target="reports-center">
+          <svg class="icon"><use href="#i-report"></use></svg><span>Reports</span>
+        </button>
+        <button class="tp-nav-item" data-nav="learning" data-target="learning-center">
+          <svg class="icon"><use href="#i-learning"></use></svg><span>Learning</span>
+        </button>
+      </nav>
+
+      <div class="tp-upgrade">
+        <div class="tp-crown">♛</div>
+        <div class="tp-upgrade-title">Upgrade to Pro</div>
+        <div class="tp-upgrade-desc">Unlock advanced analytics &amp; more</div>
+        <button class="tp-upgrade-btn" id="tpUpgradeBtn">Go Pro <span>→</span></button>
+      </div>
+
+      <div class="tp-side-footer">
+        <button class="tp-side-mode" id="tpThemeToggle" title="Toggle light / dark">
+          <span class="tp-mode-icon" id="tpThemeIcon">🌙</span>
+          <span class="tp-mode-label">Dark</span>
+        </button>
+        <button class="tp-side-mode tp-side-classic" id="tpClassicLink" title="Open the live order desk">
+          <span class="tp-mode-icon">⚡</span>
+          <span class="tp-mode-label">Live Desk</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- ── MAIN ────────────────────────────────────────────────────────── -->
+    <main class="tp-main" id="tpMain">
+      <div class="tp-data-banner" id="tpDataBanner">
+        <svg class="icon"><use href="#i-info"></use></svg>
+        <span id="tpDataBannerText">Analytics are educational. Data source: Kite Connect. Values labelled N/A are unavailable — never fabricated.</span>
+        <span class="tp-banner-right" id="tpLastSync">Last sync: —</span>
+      </div>
+
+      <!-- Dashboard header -->
+      <div class="tp-page-head" id="top">
+        <div>
+          <h1>Dashboard</h1>
+          <p>Indian market analytics &amp; options intelligence</p>
+        </div>
+        <div class="tp-page-head-actions">
+          <button class="tp-ghost-btn" id="tpRefreshAll">
+            <svg class="icon"><use href="#i-refresh"></use></svg> Refresh
+          </button>
+          <span class="tp-timestamp" id="tpUpdatedAt">Awaiting data</span>
+        </div>
+      </div>
+
+      <!-- Index + account cards -->
+      <section class="tp-index-grid" id="tpIndexGrid" aria-label="Market indices">
+        <article class="tp-card tp-index-card skeleton-card" data-index="NIFTY">
+          <div class="tp-index-top"><span class="tp-index-name">NIFTY 50</span><span class="tp-index-time">—</span></div>
+          <div class="tp-index-value">—</div>
+          <div class="tp-index-change">—</div>
+          <div class="tp-spark" aria-hidden="true"></div>
+          <div class="tp-index-meta">H: — · L: — · O: — · PC: —</div>
+        </article>
+        <article class="tp-card tp-index-card skeleton-card" data-index="BANKNIFTY">
+          <div class="tp-index-top"><span class="tp-index-name">BANKNIFTY</span><span class="tp-index-time">—</span></div>
+          <div class="tp-index-value">—</div>
+          <div class="tp-index-change">—</div>
+          <div class="tp-spark" aria-hidden="true"></div>
+          <div class="tp-index-meta">H: — · L: — · O: — · PC: —</div>
+        </article>
+        <article class="tp-card tp-index-card skeleton-card" data-index="FINNIFTY">
+          <div class="tp-index-top"><span class="tp-index-name">FINNIFTY</span><span class="tp-index-time">—</span></div>
+          <div class="tp-index-value">—</div>
+          <div class="tp-index-change">—</div>
+          <div class="tp-spark" aria-hidden="true"></div>
+          <div class="tp-index-meta">H: — · L: — · O: — · PC: —</div>
+        </article>
+        <article class="tp-card tp-index-card skeleton-card" data-index="SENSEX">
+          <div class="tp-index-top"><span class="tp-index-name">SENSEX</span><span class="tp-index-time">—</span></div>
+          <div class="tp-index-value">—</div>
+          <div class="tp-index-change">—</div>
+          <div class="tp-spark" aria-hidden="true"></div>
+          <div class="tp-index-meta">H: — · L: — · O: — · PC: —</div>
+        </article>
+
+        <article class="tp-card tp-account-card" id="tpAccountCard1">
+          <div class="tp-acc-head">
+            <span class="tp-acc-avatar">A1</span>
+            <div><div class="tp-acc-title" id="tpAcc1Title">Account 1</div><div class="tp-acc-sub" id="tpAcc1Mode">Connect Kite</div></div>
+            <span class="tp-acc-badge" id="tpAcc1Badge">—</span>
+          </div>
+          <div class="tp-acc-value" id="tpAcc1Funds">—</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;">
+            <div class="tp-acc-change" id="tpAcc1Pnl">Day P&amp;L —</div>
+            <button type="button" class="tp-mini-login-btn" id="tpAcc1LoginBtn" onclick="tpLoginAccount(0)">Login Kite</button>
+          </div>
+        </article>
+
+        <article class="tp-card tp-account-card" id="tpAccountCard2">
+          <div class="tp-acc-head">
+            <span class="tp-acc-avatar">A2</span>
+            <div><div class="tp-acc-title" id="tpAcc2Title">Account 2</div><div class="tp-acc-sub" id="tpAcc2Mode">Connect Kite</div></div>
+            <span class="tp-acc-badge" id="tpAcc2Badge">—</span>
+          </div>
+          <div class="tp-acc-value" id="tpAcc2Funds">—</div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:4px;">
+            <div class="tp-acc-change" id="tpAcc2Pnl">Day P&amp;L —</div>
+            <button type="button" class="tp-mini-login-btn" id="tpAcc2LoginBtn" onclick="tpLoginAccount(1)">Login Kite</button>
+          </div>
+        </article>
+      </section>
+
+      <!-- Live Kite Positions & MTM Risk Guardian (Near Top) -->
+      <section class="tp-card tp-guardian-top" id="tpGuardianSection" aria-label="Live Kite Positions & MTM Risk Guardian">
+        <header class="tp-card-head" style="flex-wrap:wrap;gap:8px;">
+          <div class="tp-card-title">
+            <span class="tp-title-icon tp-title-green">🛡️</span>
+            <div>
+              <h2>Live Kite Positions &amp; MTM Risk Guardian</h2>
+              <p id="tpGuardianSub">Real-time 1s protection · MTM: <strong id="tpGdCurrentMtm">₹0.00</strong> · Peak: <strong id="tpGdPeakMtm">₹0.00</strong> · Active SL: <strong id="tpGdActiveSl" style="color:#f43f5e;">₹-4,000</strong></p>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <div id="tpGdAccountPills" style="display:flex;gap:4px;flex-wrap:wrap;">
+              <button type="button" class="tp-pill-btn active" data-gd-acc="all" onclick="tpSelectGuardianAccount('all')">All Accounts</button>
+            </div>
+            <span class="tp-acc-badge" id="tpGdStatusBadge" style="background:rgba(16,185,129,0.16);color:#10b981;border:1px solid rgba(16,185,129,0.4);">● ARMED</span>
+            <button type="button" class="tp-exit-side-btn tp-exit-long" onclick="tpGuardianExitBySide('LONG')">📈 LONG SL</button>
+            <button type="button" class="tp-exit-side-btn tp-exit-short" onclick="tpGuardianExitBySide('SHORT')">📉 SHORT SL</button>
+            <button type="button" class="tp-exit-all-btn" onclick="tpGuardianExitAll()">🚨 SQUARE OFF ALL</button>
+          </div>
+        </header>
+
+        <div class="tp-guardian-split">
+          <div class="tp-table-wrap" style="max-height:220px;overflow-y:auto;">
+            <table class="tp-mini-table">
+              <thead>
+                <tr><th>Symbol</th><th>Account</th><th>Side</th><th>Qty</th><th>Avg</th><th>LTP</th><th>MTM</th><th>Action</th></tr>
+              </thead>
+              <tbody id="tpGdPositionsBody">
+                <tr><td colspan="8" class="muted-cell">No open Kite positions. Login Account 1 / Account 2 to monitor live positions.</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="tp-sl-switches-panel">
+            <div class="tp-sl-panel-head">
+              <strong>SL &amp; Guardian Rules</strong>
+              <button type="button" class="tp-mini-login-btn" onclick="tpSaveGuardianConfig()">🛡️ Save &amp; Arm</button>
+            </div>
+            <div class="tp-switch-grid">
+              <div class="tp-switch-row">
+                <label class="tp-switch"><input type="checkbox" id="tpGdMtmSlEnabled" onchange="tpSaveGuardianConfig()" checked /><span class="tp-slider"></span></label>
+                <span class="tp-sw-lbl">MTM Stop Loss (₹)</span>
+                <input type="number" id="tpGdMaxLoss" class="tp-sw-input" value="4000" step="100" min="100" oninput="window._tpGdDirty=true" />
+              </div>
+              <div class="tp-switch-row">
+                <label class="tp-switch"><input type="checkbox" id="tpGdTrailEnabled" onchange="tpSaveGuardianConfig()" checked /><span class="tp-slider"></span></label>
+                <span class="tp-sw-lbl">Trailing SL (@ ₹ / Gap)</span>
+                <div style="display:flex;gap:4px;">
+                  <input type="number" id="tpGdTrailAct" class="tp-sw-input" value="1500" step="100" min="100" style="width:62px;" title="Activate @ ₹" oninput="window._tpGdDirty=true" />
+                  <input type="number" id="tpGdTrailGap" class="tp-sw-input" value="750" step="50" min="50" style="width:56px;" title="Trail Gap ₹" oninput="window._tpGdDirty=true" />
+                </div>
+              </div>
+              <div class="tp-switch-row">
+                <label class="tp-switch"><input type="checkbox" id="tpGdPerPosEnabled" onchange="tpSaveGuardianConfig()" checked /><span class="tp-slider"></span></label>
+                <span class="tp-sw-lbl">Per-Pos SL (%)</span>
+                <input type="number" id="tpGdPerPosPct" class="tp-sw-input" value="25" step="1" min="1" max="95" oninput="window._tpGdDirty=true" />
+              </div>
+              <div class="tp-switch-row">
+                <label class="tp-switch"><input type="checkbox" id="tpGdTargetEnabled" onchange="tpSaveGuardianConfig()" /><span class="tp-slider"></span></label>
+                <span class="tp-sw-lbl">Target Profit (₹)</span>
+                <input type="number" id="tpGdTargetProfit" class="tp-sw-input" value="8000" step="100" min="100" oninput="window._tpGdDirty=true" />
+              </div>
+              <div class="tp-switch-row">
+                <label class="tp-switch"><input type="checkbox" id="tpGdRunnerEnabled" onchange="tpSaveGuardianConfig()" checked /><span class="tp-slider"></span></label>
+                <span class="tp-sw-lbl">Runner Target</span>
+                <span class="tp-sw-tag">Auto</span>
+              </div>
+              <div class="tp-switch-row">
+                <label class="tp-switch"><input type="checkbox" id="tpGdPartialEnabled" onchange="tpSaveGuardianConfig()" /><span class="tp-slider"></span></label>
+                <span class="tp-sw-lbl">Partial Book (50%)</span>
+                <span class="tp-sw-tag">Scale</span>
+              </div>
+              <div class="tp-switch-row">
+                <label class="tp-switch"><input type="checkbox" id="tpGdWickEnabled" onchange="tpSaveGuardianConfig()" /><span class="tp-slider"></span></label>
+                <span class="tp-sw-lbl">Wick Filter</span>
+                <span class="tp-sw-tag">Guard</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Circular metric deck -->
+      <section class="tp-metric-grid" aria-label="Derivative metrics">
+        <article class="tp-card tp-metric-card" id="metricPcr">
+          <div class="tp-ring" id="ringPcr" style="--p:50;--ring:#10b981">
+            <div class="tp-ring-inner"><strong id="pcrValue">—</strong><span>PCR (OI)</span></div>
+          </div>
+          <div class="tp-metric-copy">
+            <div class="tp-metric-label">PCR (OI)</div>
+            <div class="tp-metric-value" id="pcrDisplay">—</div>
+            <div class="tp-metric-sub" id="pcrSub">Put / Call open interest</div>
+            <span class="tp-pill" id="pcrBias">—</span>
+          </div>
+        </article>
+
+        <article class="tp-card tp-metric-card" id="metricMaxPain">
+          <div class="tp-gauge" id="gaugeMaxPain" style="--p:50;--ring:#8b5cf6">
+            <svg viewBox="0 0 52 52" aria-hidden="true">
+              <circle cx="26" cy="26" r="21" class="tp-gauge-track"></circle>
+              <circle cx="26" cy="26" r="21" class="tp-gauge-fill" id="gaugeMaxPainFill"></circle>
+              <line x1="26" y1="26" x2="26" y2="7" class="tp-gauge-needle" id="gaugeMaxPainNeedle"></line>
+              <circle cx="26" cy="26" r="2.5" class="tp-gauge-hub"></circle>
+            </svg>
+            <div class="tp-gauge-value" id="maxPainValue">—</div>
+          </div>
+          <div class="tp-metric-copy">
+            <div class="tp-metric-label">Max Pain</div>
+            <div class="tp-metric-value" id="maxPainDisplay">—</div>
+            <div class="tp-metric-sub" id="maxPainSub">Lowest writer payout</div>
+            <span class="tp-pill tp-pill-muted" id="maxPainDelta">spot —</span>
+          </div>
+        </article>
+
+        <article class="tp-card tp-metric-card" id="metricStraddle">
+          <div class="tp-ring tp-ring-amber" id="ringStraddle" style="--p:42;--ring:#f59e0b">
+            <div class="tp-ring-inner"><strong id="straddleValue">—</strong><span>ATM Straddle</span></div>
+          </div>
+          <div class="tp-metric-copy">
+            <div class="tp-metric-label">Straddle (ATM)</div>
+            <div class="tp-metric-value" id="straddleDisplay">—</div>
+            <div class="tp-metric-sub" id="straddleSub">CE + PE premium</div>
+            <span class="tp-pill" id="straddleMove">Expected move —</span>
+          </div>
+        </article>
+
+        <article class="tp-card tp-metric-card" id="metricIv">
+          <div class="tp-ring tp-ring-blue" id="ringIv" style="--p:35;--ring:#3b82f6">
+            <div class="tp-ring-inner"><strong id="ivValue">—</strong><span>ATM IV</span></div>
+          </div>
+          <div class="tp-metric-copy">
+            <div class="tp-metric-label">IV (ATM)</div>
+            <div class="tp-metric-value" id="ivDisplay">—</div>
+            <div class="tp-metric-sub" id="ivSub">IV rank —</div>
+            <span class="tp-pill" id="ivPercentilePill">Percentile —</span>
+          </div>
+        </article>
+
+        <article class="tp-card tp-metric-card tp-greeks-card" id="metricGreeks">
+          <div class="tp-mini-emblem">Σ</div>
+          <div class="tp-metric-copy">
+            <div class="tp-metric-label">Greeks (ATM)</div>
+            <div class="tp-greeks-grid">
+              <span>Delta</span><strong id="greekDelta">—</strong>
+              <span>Gamma</span><strong id="greekGamma">—</strong>
+              <span>Theta</span><strong id="greekTheta">—</strong>
+              <span>Vega</span><strong id="greekVega">—</strong>
+              <span>Rho</span><strong id="greekRho">—</strong>
+            </div>
+          </div>
+        </article>
+
+        <article class="tp-card tp-metric-card tp-fiidii-card" id="metricFiiDii">
+          <div class="tp-mini-emblem tp-mini-emblem-blue">⇄</div>
+          <div class="tp-metric-copy">
+            <div class="tp-metric-label">FII / DII (Cash)</div>
+            <div class="tp-fiidii-row">
+              <span>FII</span><strong id="fiiNet">N/A</strong>
+            </div>
+            <div class="tp-fiidii-row">
+              <span>DII</span><strong id="diiNet">N/A</strong>
+            </div>
+            <div class="tp-fiidii-note" id="fiiDiiSource">Awaiting authorised feed</div>
+          </div>
+        </article>
+      </section>
+
+      <!-- Option chain + right rail -->
+      <section class="tp-chain-layout">
+        <article class="tp-card tp-chain-card" id="option-chain-card">
+          <header class="tp-chain-head">
+            <div class="tp-card-title">
+              <span class="tp-title-icon tp-title-amber">◉</span>
+              <div><h2>Option Chain</h2><p id="chainSubtitle">Connect to load live strikes</p></div>
+            </div>
+            <div class="tp-chain-controls">
+              <label class="tp-select-sm"><span class="sr-only">Exchange</span>
+                <select id="chainExchange"><option>NSE</option><option>BSE</option></select>
+                <svg class="icon"><use href="#i-chevron"></use></svg>
+              </label>
+              <label class="tp-select-sm"><span class="sr-only">Underlying</span>
+                <select id="chainTicker">
+                  <option value="NIFTY">NIFTY</option>
+                  <option value="BANKNIFTY">BANKNIFTY</option>
+                  <option value="FINNIFTY">FINNIFTY</option>
+                  <option value="MIDCPNIFTY">MIDCPNIFTY</option>
+                  <option value="SENSEX">SENSEX</option>
+                  <option value="RELIANCE">RELIANCE</option>
+                  <option value="HDFCBANK">HDFCBANK</option>
+                  <option value="TCS">TCS</option>
+                  <option value="INFY">INFY</option>
+                  <option value="SBIN">SBIN</option>
+                  <option value="TATAMOTORS">TATAMOTORS</option>
+                </select>
+                <svg class="icon"><use href="#i-chevron"></use></svg>
+              </label>
+              <label class="tp-select-sm"><span class="sr-only">Expiry</span>
+                <select id="chainExpiry"><option value="">Expiry: —</option></select>
+                <svg class="icon"><use href="#i-chevron"></use></svg>
+              </label>
+              <label class="tp-select-sm"><span class="sr-only">Strike range</span>
+                <select id="chainStrikes">
+                  <option value="5">± 5 strikes</option>
+                  <option value="10" selected>± 10 strikes</option>
+                  <option value="15">± 15 strikes</option>
+                  <option value="20">± 20 strikes</option>
+                </select>
+                <svg class="icon"><use href="#i-chevron"></use></svg>
+              </label>
+              <button class="tp-icon-btn" id="chainRefresh" title="Refresh option chain" aria-label="Refresh option chain">
+                <svg class="icon"><use href="#i-refresh"></use></svg>
+              </button>
+              <span class="tp-feed-dot" id="chainFeedDot" title="Feed status"></span>
+            </div>
+          </header>
+
+          <div class="tp-chain-toolbar">
+            <div class="tp-seg" role="tablist" aria-label="Side filter">
+              <button class="tp-seg-btn active" data-chain-side="both" role="tab">Calls &amp; Puts</button>
+              <button class="tp-seg-btn" data-chain-side="calls" role="tab">Calls</button>
+              <button class="tp-seg-btn" data-chain-side="puts" role="tab">Puts</button>
+            </div>
+            <div class="tp-chain-tools">
+              <button class="tp-chip-btn" id="chainAtmBtn" title="Center on ATM">⌖ ATM</button>
+              <label class="tp-chain-search"><svg class="icon"><use href="#i-search"></use></svg>
+                <input id="chainStrikeSearch" inputmode="numeric" placeholder="Strike" maxlength="7" aria-label="Search strike" />
+              </label>
+              <button class="tp-chip-btn active" id="chainGreeksBtn" aria-pressed="false">ƒ(x) Greeks</button>
+              <div class="tp-col-wrap">
+                <button class="tp-chip-btn" id="chainColumnsBtn" aria-expanded="false">▦ Columns</button>
+                <div class="tp-col-menu hidden" id="chainColumnsMenu"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="tp-chain-scroll" id="chainScroll">
+            <table class="tp-chain-table" id="chainTable">
+              <thead id="chainThead"></thead>
+              <tbody id="chainTbody">
+                <tr><td class="tp-empty-cell" colspan="20">
+                  <div class="tp-empty"><strong>No option chain loaded</strong><span>Connect a Kite session and refresh to view live OI, Greeks, bid and ask.</span></div>
+                </td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <footer class="tp-chain-foot">
+            <span>PCR <strong id="chainPcr">—</strong></span>
+            <span>Max Pain <strong id="chainMaxPain">—</strong></span>
+            <span>ATM IV <strong id="chainIv">—</strong></span>
+            <span>CE OI <strong id="chainCeOi">—</strong></span>
+            <span>PE OI <strong id="chainPeOi">—</strong></span>
+            <span class="tp-foot-right" id="chainAsOf">Source: Kite Connect · as of —</span>
+          </footer>
+        </article>
+
+        <aside class="tp-right-rail">
+          <article class="tp-card tp-overview-card" id="market-analytics">
+            <header class="tp-card-head">
+              <div class="tp-card-title"><span class="tp-title-icon tp-title-blue">▥</span><div><h2>Market Overview</h2><p>Nifty 50 breadth</p></div></div>
+              <span class="tp-live-mini" id="breadthStatus">—</span>
+            </header>
+            <div class="tp-breadth-wrap">
+              <div class="tp-breadth-ring" id="breadthRing" style="--p:50;--ring:#10b981">
+                <div class="tp-breadth-inner"><strong id="breadthPct">—</strong><span id="breadthLabel">Advance ratio</span></div>
+              </div>
+              <div class="tp-breadth-stats">
+                <div><span class="dot dot-green"></span>Advances <strong id="breadthAdvances">—</strong></div>
+                <div><span class="dot dot-red"></span>Declines <strong id="breadthDeclines">—</strong></div>
+                <div><span class="dot dot-grey"></span>Unchanged <strong id="breadthUnchanged">—</strong></div>
+              </div>
+            </div>
+            <div class="tp-breadth-hist" id="breadthHistogram" aria-label="Breadth histogram"></div>
+            <div class="tp-breadth-foot"><span id="breadthSource">Connect Kite for breadth</span><span id="breadthAsOf">—</span></div>
+          </article>
+
+          <article class="tp-card tp-builder-card" id="strategy-builder">
+            <header class="tp-card-head">
+              <div class="tp-card-title"><span class="tp-title-icon tp-title-purple">◎</span><div><h2>Strategy Builder</h2><p>Educational payoff</p></div></div>
+              <span class="tp-mini-badge">SIMULATED</span>
+            </header>
+            <div class="tp-builder-chart" id="miniPayoff"></div>
+            <div class="tp-builder-metrics">
+              <div><span>Max profit</span><strong id="builderMaxProfit" class="text-green">—</strong></div>
+              <div><span>Max loss</span><strong id="builderMaxLoss" class="text-red">—</strong></div>
+              <div><span>Breakeven</span><strong id="builderBreakeven">—</strong></div>
+            </div>
+            <button class="tp-primary-btn" id="builderOpenBtn">Build Strategy <span>→</span></button>
+          </article>
+        </aside>
+      </section>
+
+      <!-- Charts / OI / IV / strategy rows -->
+      <section class="tp-analysis-grid" id="charts-analytics">
+        <article class="tp-card tp-chart-card">
+          <header class="tp-card-head">
+            <div class="tp-card-title">
+              <span class="tp-title-icon tp-title-blue">▥</span>
+              <div><h2><span id="chartTicker">NIFTY</span> — Intraday</h2><p id="chartSubtitle">5 minute · Kite historical</p></div>
+            </div>
+            <div class="tp-tf-row" id="chartTimeframes">
+              <button class="tp-tf active" data-interval="5minute">5m</button>
+              <button class="tp-tf" data-interval="15minute">15m</button>
+              <button class="tp-tf" data-interval="60minute">1H</button>
+              <button class="tp-tf" data-interval="day">1D</button>
+            </div>
+          </header>
+          <div class="tp-chart-legend">
+            <span><i class="swatch swatch-blue"></i>Price</span>
+            <button class="tp-legend-toggle active" data-overlay="ema20">EMA 20</button>
+            <button class="tp-legend-toggle active" data-overlay="ema50">EMA 50</button>
+            <button class="tp-legend-toggle" data-overlay="vwap">VWAP</button>
+            <button class="tp-legend-toggle" data-overlay="bollinger">BB</button>
+            <span class="tp-chart-quote" id="chartQuote">—</span>
+          </div>
+          <div class="tp-chart-stack">
+            <div class="tp-tv-chart" id="chartMain"></div>
+            <div class="tp-tv-chart tp-tv-volume" id="chartVolume"></div>
+            <div class="tp-tv-chart tp-tv-indicator" id="chartRsi"></div>
+            <div class="tp-tv-chart tp-tv-indicator" id="chartMacd"></div>
+          </div>
+        </article>
+
+        <article class="tp-card tp-oi-card" id="oi-intelligence">
+          <header class="tp-card-head">
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-blue">◍</span><div><h2>OI Analysis</h2><p>Call vs Put open interest</p></div></div>
+            <span class="tp-live-mini" id="oiAsOf">—</span>
+          </header>
+          <div class="tp-donut-row">
+            <div class="tp-oi-donut" id="oiDonut" style="--p:50;--ring:#8b5cf6">
+              <div><strong id="oiPeShare">—</strong><span>Put OI</span></div>
+            </div>
+            <div class="tp-oi-numbers">
+              <div><span class="dot dot-purple"></span>Call OI <strong id="totalCallOi">—</strong></div>
+              <div><span class="dot dot-blue"></span>Put OI <strong id="totalPutOi">—</strong></div>
+              <div class="tp-oi-pcr">PCR <strong id="oiPcr">—</strong></div>
+            </div>
+          </div>
+          <div class="tp-oi-bars" id="oiStrikeBars" aria-label="Strike-wise OI bars"></div>
+          <div class="tp-oi-foot"><span>Highest CE OI <strong id="wallCe">—</strong></span><span>Highest PE OI <strong id="wallPe">—</strong></span></div>
+        </article>
+
+        <article class="tp-card tp-iv-card" id="iv-analytics">
+          <header class="tp-card-head">
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-blue">◔</span><div><h2>Implied Volatility</h2><p>ATM ± strike smile</p></div></div>
+            <span class="tp-live-mini" id="ivAsOf">—</span>
+          </header>
+          <div class="tp-iv-big"><strong id="ivBig">—</strong><span id="ivBigSub">ATM IV</span></div>
+          <div class="tp-iv-chart" id="ivSmileChart"></div>
+          <div class="tp-stat-grid">
+            <div><span>IV Rank</span><strong id="ivRank">—</strong></div>
+            <div><span>IV Percentile</span><strong id="ivPercentile">—</strong></div>
+            <div><span>Skew (2σ)</span><strong id="ivSkew">—</strong></div>
+            <div><span>HV 20D</span><strong id="hv20">N/A</strong></div>
+          </div>
+          <div class="tp-info-note">IV percentile is calculated only from observed snapshots. HV requires historical candles and is shown as N/A until available.</div>
+        </article>
+      </section>
+
+      <!-- Greeks / OI deep dive -->
+      <section class="tp-deep-grid">
+        <article class="tp-card tp-greeks-analytics" id="greeks-analytics">
+          <header class="tp-card-head">
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-purple">Σ</span><div><h2>Greeks Analytics</h2><p>ATM exposure &amp; strike distribution</p></div></div>
+            <span class="tp-live-mini" id="greeksStatus">—</span>
+          </header>
+          <div class="tp-greek-cards">
+            <div><span>Delta</span><strong id="greekDeltaBig">—</strong><small>Directional</small></div>
+            <div><span>Gamma</span><strong id="greekGammaBig">—</strong><small>Convexity</small></div>
+            <div><span>Theta</span><strong id="greekThetaBig">—</strong><small>Per day</small></div>
+            <div><span>Vega</span><strong id="greekVegaBig">—</strong><small>Per 1% IV</small></div>
+            <div><span>Rho</span><strong id="greekRhoBig">—</strong><small>Per 1% rate</small></div>
+          </div>
+          <div class="tp-table-wrap">
+            <table class="tp-mini-table">
+              <thead><tr><th>Strike</th><th>CE Δ</th><th>CE Γ</th><th>CE Θ</th><th>PE Δ</th><th>PE Γ</th><th>PE Θ</th></tr></thead>
+              <tbody id="greeksTableBody"><tr><td colspan="7" class="muted-cell">Load an option chain to populate Greeks.</td></tr></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="tp-card tp-oi-deep" id="oi-deep">
+          <header class="tp-card-head">
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-amber">▤</span><div><h2>OI Intelligence</h2><p>Build-up, walls &amp; changes</p></div></div>
+            <span class="tp-live-mini" id="oiDeepStatus">—</span>
+          </header>
+          <div class="tp-oi-kpis">
+            <div><span>Total CE OI</span><strong id="oiTotalCe">—</strong><small id="oiTotalCeChg">Δ —</small></div>
+            <div><span>Total PE OI</span><strong id="oiTotalPe">—</strong><small id="oiTotalPeChg">Δ —</small></div>
+            <div><span>Highest CE OI</span><strong id="oiWallCe">—</strong><small>call wall</small></div>
+            <div><span>Highest PE OI</span><strong id="oiWallPe">—</strong><small>put wall</small></div>
+          </div>
+          <div class="tp-buildup-grid" id="oiBuildup"><div class="tp-empty-inline">Build-up classification appears after two chain snapshots.</div></div>
+          <div class="tp-info-note">ΔOI is measured against the previous server snapshot for the same contract. Price/OI build-up labels use the standard four-quadrant model.</div>
+        </article>
+      </section>
+
+      <!-- Bottom row -->
+      <section class="tp-bottom-grid">
+        <article class="tp-card tp-strategies-card" id="strategy-analytics">
+          <header class="tp-card-head">
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-amber">🏆</span><div><h2>Strategy Analytics</h2><p>Educational expiry setups · simulated</p></div></div>
+            <span class="tp-mini-badge">NO ORDERS</span>
+          </header>
+          <div class="tp-strategy-cards" id="strategyCards">
+            <div class="tp-strategy-card"><span class="tp-strat-icon">↗</span><div><strong>Bull Call Spread</strong><span>Awaiting premiums</span></div><em>—</em></div>
+            <div class="tp-strategy-card"><span class="tp-strat-icon">↘</span><div><strong>Bear Put Spread</strong><span>Awaiting premiums</span></div><em>—</em></div>
+            <div class="tp-strategy-card"><span class="tp-strat-icon">▣</span><div><strong>Iron Condor</strong><span>Awaiting premiums</span></div><em>—</em></div>
+            <div class="tp-strategy-card"><span class="tp-strat-icon">⚡</span><div><strong>Long Straddle</strong><span>Awaiting premiums</span></div><em>—</em></div>
+          </div>
+          <div class="tp-payoff-panel">
+            <div class="tp-payoff-head">
+              <select id="payoffStrategy">
+                <option value="long_straddle">Long Straddle</option>
+                <option value="short_strangle">Short Strangle</option>
+                <option value="bull_call_spread">Bull Call Spread</option>
+                <option value="bear_put_spread">Bear Put Spread</option>
+                <option value="iron_condor">Iron Condor</option>
+              </select>
+              <span>Expiry payoff · per 1 lot</span>
+            </div>
+            <div class="tp-payoff-chart" id="payoffChart"></div>
+            <div class="tp-payoff-metrics" id="payoffMetrics">
+              <div><span>Max profit</span><strong>—</strong></div>
+              <div><span>Max loss</span><strong>—</strong></div>
+              <div><span>Breakeven</span><strong>—</strong></div>
+            </div>
+          </div>
+        </article>
+
+        <article class="tp-card tp-portfolio-card" id="portfolio-snapshot">
+          <header class="tp-card-head">
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-amber">◔</span><div><h2>Portfolio Snapshot</h2><p id="portfolioSub">Combined accounts</p></div></div>
+            <label class="tp-select-sm tp-select-portfolio"><span class="sr-only">Account</span>
+              <select id="portfolioAccount"><option value="all">All Accounts</option></select>
+              <svg class="icon"><use href="#i-chevron"></use></svg>
+            </label>
+          </header>
+          <div class="tp-portfolio-main">
+            <div class="tp-portfolio-donut" id="portfolioDonut" style="--p:38;--ring:#f59e0b">
+              <div><strong id="portfolioTotal">—</strong><span id="portfolioPnl">—</span></div>
+            </div>
+            <div class="tp-alloc-list" id="portfolioAlloc">
+              <div><span class="dot dot-orange"></span>Cash <strong>—</strong><em>—</em></div>
+              <div><span class="dot dot-purple"></span>Positions <strong>—</strong><em>—</em></div>
+            </div>
+          </div>
+          <div class="tp-portfolio-foot"><span id="portfolioSource">Kite margins</span><span id="portfolioAsOf">—</span></div>
+        </article>
+
+        <article class="tp-card tp-alerts-card" id="alerts-center">
+          <header class="tp-card-head">
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-amber">🔔</span><div><h2>Alerts</h2><p>Informational thresholds</p></div></div>
+            <button class="tp-text-btn" id="alertsConfigBtn">Configure</button>
+          </header>
+          <div class="tp-alert-tabs" id="alertTabs">
+            <button class="active" data-alert-filter="all">All</button>
+            <button data-alert-filter="Price">Price</button>
+            <button data-alert-filter="OI">OI</button>
+            <button data-alert-filter="IV">IV</button>
+            <button data-alert-filter="Data">Feed</button>
+          </div>
+          <div class="tp-alert-list" id="alertList">
+            <div class="tp-empty-inline">Alerts evaluate after a market snapshot is available.</div>
+          </div>
+          <div class="tp-alert-foot"><span id="alertAsOf">—</span><button class="tp-text-btn" id="alertsRefresh">Refresh</button></div>
+        </article>
+      </section>
+
+      <!-- Multi-account comparison -->
+      <section class="tp-card tp-multi-account" id="multi-account">
+        <header class="tp-card-head">
+          <div class="tp-card-title"><span class="tp-title-icon tp-title-purple">◉</span><div><h2>Multi-Account Overview</h2><p>Independent Kite accounts &amp; combined view</p></div></div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span class="tp-live-mini" id="accountsStatus">—</span>
+            <button type="button" class="tp-mini-login-btn" onclick="tpOpenAddAccountModal()">+ Add Kite Account</button>
+            <button type="button" class="tp-mini-login-btn" onclick="tpOpenManualTokenModal()">🔑 Manual Token</button>
+          </div>
+        </header>
+        <div class="tp-account-grid" id="accountGrid"></div>
+        <div class="tp-table-wrap">
+          <table class="tp-mini-table">
+            <thead><tr><th>Account</th><th>Funds</th><th>Day P&amp;L</th><th>Return</th><th>Open</th><th>Mode</th><th>Status</th></tr></thead>
+            <tbody id="accountTableBody"><tr><td colspan="7" class="muted-cell">No Kite accounts configured.</td></tr></tbody>
+          </table>
+        </div>
+        <div class="tp-info-note">Account values come from Kite margins and the Position Guardian. Accounts marked PAPER are simulated; no order is placed by this dashboard.</div>
+      </section>
+
+      <!-- Reports / learning -->
+      <section class="tp-bottom-grid tp-bottom-grid-2">
+        <article class="tp-card" id="reports-center">
+          <header class="tp-card-head">
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-blue">▤</span><div><h2>Reports</h2><p>Generated analysis reports</p></div></div>
+            <button class="tp-text-btn" id="reportsRefresh">Refresh</button>
+          </header>
+          <div class="tp-report-list" id="reportList"><div class="tp-empty-inline">No reports loaded.</div></div>
+        </article>
+        <article class="tp-card" id="learning-center">
+          <header class="tp-card-head">
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-purple">◎</span><div><h2>Learning</h2><p>How to read this dashboard</p></div></div>
+          </header>
+          <div class="tp-learning-list">
+            <details><summary>PCR (OI)</summary><p>Put aggregate open interest divided by call aggregate open interest. It is a positioning observation, not a direction guarantee.</p></details>
+            <details><summary>Max Pain</summary><p>The strike where total option-writer payout is lowest, assuming every contract expires in the money or worthless. It is a model estimate.</p></details>
+            <details><summary>Expected move</summary><p>Straddle premium as a percentage of spot, using the one-standard-deviation approximation. Actual outcomes can differ materially.</p></details>
+            <details><summary>IV Rank / Percentile</summary><p>Requires observed historical IV samples. Tradeal Pro shows N/A until at least five real snapshots exist.</p></details>
+            <details><summary>Data integrity</summary><p>Live, delayed, historical and simulated values are labelled. Missing values remain N/A and are never replaced by mock prices.</p></details>
+          </div>
+        </article>
+      </section>
+
+      <footer class="tp-footer">
+        <span>TradeAIPro · Analytics &amp; Risk Terminal</span>
+        <span>Data: Kite Connect (authorised broker API) · Calculations: local deterministic engine</span>
+        <span>Educational use only. Not investment advice. No live orders are placed from this page.</span>
+      </footer>
+    </main>
+  </div>
+
+  <!-- ── DRAWERS / MODALS ─────────────────────────────────────────────────── -->
+  <div class="tp-overlay hidden" id="tpOverlay"></div>
+
+  <aside class="tp-drawer" id="tpSettingsDrawer" aria-hidden="true" aria-label="Settings">
+    <header><div><h3>Terminal Settings</h3><p>Appearance, refresh and alert thresholds</p></div><button class="tp-icon-btn" data-close-drawer>✕</button></header>
+    <div class="tp-drawer-body">
+      <section>
+        <h4>Appearance</h4>
+        <div class="tp-seg tp-seg-full" id="densityControl">
+          <button data-density="compact" class="active">Compact</button>
+          <button data-density="comfortable">Comfortable</button>
+          <button data-density="expanded">Expanded</button>
+        </div>
+        <div class="tp-field-row"><label>Theme</label>
+          <select id="themeControl"><option value="tradeal-dark">Institutional Dark</option><option value="tradeal-light">Daylight</option></select>
+        </div>
+      </section>
+      <section>
+        <h4>Data refresh</h4>
+        <div class="tp-field-row"><label>Refresh interval (seconds)</label><input id="refreshControl" type="number" min="5" max="120" step="5" value="15" /></div>
+        <div class="tp-field-row"><label>Default underlying</label><input id="defaultTickerControl" type="text" maxlength="20" value="NIFTY" /></div>
+        <div class="tp-note">REST snapshots are cached server-side. The page never hammers the broker API.</div>
+      </section>
+      <section>
+        <h4>Alert thresholds</h4>
+        <div class="tp-field-row"><label>Index move %</label><input id="thIndex" type="number" step="0.1" value="1" /></div>
+        <div class="tp-field-row"><label>PCR high</label><input id="thPcrHigh" type="number" step="0.05" value="1.2" /></div>
+        <div class="tp-field-row"><label>PCR low</label><input id="thPcrLow" type="number" step="0.05" value="0.8" /></div>
+        <div class="tp-field-row"><label>Breadth high %</label><input id="thBreadthHigh" type="number" step="1" value="70" /></div>
+        <div class="tp-field-row"><label>Breadth low %</label><input id="thBreadthLow" type="number" step="1" value="30" /></div>
+        <div class="tp-field-row"><label>Stale after (s)</label><input id="thStale" type="number" step="5" value="60" /></div>
+      </section>
+      <button class="tp-primary-btn" id="settingsSave">Save settings</button>
+      <div class="tp-save-msg" id="settingsSaveMsg"></div>
+    </div>
+  </aside>
+
+  <aside class="tp-drawer tp-drawer-right" id="tpProfileDrawer" aria-hidden="true" aria-label="Profile">
+    <header><div><h3>{{ user_name or 'Trader' }}</h3><p>{{ 'Kite session connected' if logged_in else 'Kite session not connected' }}</p></div><button class="tp-icon-btn" data-close-drawer>✕</button></header>
+    <div class="tp-drawer-body">
+      <section>
+        <h4>Session</h4>
+        <div class="tp-session-row"><span class="dot {{ 'dot-green' if logged_in else 'dot-red' }}"></span><span id="profileSessionText">{{ 'Connected' if logged_in else 'Not connected' }}</span></div>
+        <a class="tp-primary-btn tp-link-btn" href="/classic">Open Live Order Desk</a>
+      </section>
+      <section>
+        <h4>Data sources</h4>
+        <div class="tp-source-row"><span>Market quotes</span><strong>Kite Connect</strong></div>
+        <div class="tp-source-row"><span>Option chain</span><strong>Kite NFO/BFO</strong></div>
+        <div class="tp-source-row"><span>Breadth</span><strong>Nifty 50 quotes</strong></div>
+        <div class="tp-source-row"><span>FII / DII</span><strong>Authorised import</strong></div>
+        <div class="tp-source-row"><span>History</span><strong>Recorded snapshots</strong></div>
+      </section>
+      <section>
+        <h4>Diagnostics</h4>
+        <div class="tp-source-row"><span>Connection</span><strong id="diagConnection">—</strong></div>
+        <div class="tp-source-row"><span>IST time</span><strong id="diagTime">—</strong></div>
+        <div class="tp-source-row"><span>Last chain age</span><strong id="diagAge">—</strong></div>
+      </section>
+    </div>
+  </aside>
+
+  <div class="tp-modal hidden" id="tpAlertsModal" role="dialog" aria-modal="true" aria-label="Alert thresholds">
+    <div class="tp-modal-box">
+      <header><h3>Alert configuration</h3><button class="tp-icon-btn" data-close-modal>✕</button></header>
+      <div class="tp-modal-body">
+        <p>Alerts are informational observations against configurable thresholds. They are not buy or sell recommendations.</p>
+        <div class="tp-field-row"><label>Index move %</label><input id="modalThIndex" type="number" step="0.1" value="1" /></div>
+        <div class="tp-field-row"><label>PCR high</label><input id="modalThPcrHigh" type="number" step="0.05" value="1.2" /></div>
+        <div class="tp-field-row"><label>PCR low</label><input id="modalThPcrLow" type="number" step="0.05" value="0.8" /></div>
+        <div class="tp-field-row"><label>Breadth high %</label><input id="modalThBreadthHigh" type="number" step="1" value="70" /></div>
+        <div class="tp-field-row"><label>Breadth low %</label><input id="modalThBreadthLow" type="number" step="1" value="30" /></div>
+        <button class="tp-primary-btn" id="alertsModalSave">Save thresholds</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="tp-toast-wrap" id="tpToasts" aria-live="polite"></div>
+
+  <script>
+    window.__TRADEAL_PRO__ = {
+      loggedIn: {{ 'true' if logged_in else 'false' }},
+      userName: {{ (user_name or 'Trader')|tojson }},
+      settings: {{ pro_settings|safe }},
+      configured: {{ 'true' if configured else 'false' }}
+    };
+  </script>
+  <script src="/static/lightweight-charts.standalone.production.js"></script>
+  <script src="/static/socket.io.min.js"></script>
+  <script src="/static/tradeal_pro.js?v=1.5" defer></script>
+</body>
+</html>

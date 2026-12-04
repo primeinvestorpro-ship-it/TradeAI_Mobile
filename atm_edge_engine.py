@@ -73,6 +73,77 @@ def black76_price_and_greeks(
     return price, gamma, theta_annual
 
 
+def solve_implied_vol_strict(spot: float, strike: float, t_years: float, market_price: float, opt_type: str = "CE"):
+    """
+    Black-76 implied volatility that returns ``None`` instead of a placeholder.
+
+    The legacy :func:`solve_implied_vol` returns a default (0.14 / 0.08) when
+    inputs are unusable, which is fine for a rough estimate but must never be
+    presented as an observed IV.  The dashboard uses this strict version so a
+    missing/illiquid quote stays N/A.
+    """
+    if spot <= 0 or strike <= 0 or t_years <= 0 or market_price <= 0:
+        return None
+    opt = (opt_type or "CE").upper()
+    intrinsic = max(0.0, spot - strike) if opt == "CE" else max(0.0, strike - spot)
+    if market_price <= intrinsic + 0.05:
+        return None
+    lo, hi = 0.01, 2.50
+    for _ in range(48):
+        mid = 0.5 * (lo + hi)
+        px, _, _ = black76_price_and_greeks(spot, strike, t_years, mid, opt)
+        if px < market_price:
+            lo = mid
+        else:
+            hi = mid
+    iv = 0.5 * (lo + hi)
+    return round(iv, 4) if iv > 0 else None
+
+
+def _implied_vol_black76(spot: float, strike: float, t_years: float, market_price: float, opt_type: str = "CE"):
+    """Alias used by the option-chain builder; never fabricates a value."""
+    return solve_implied_vol_strict(spot, strike, t_years, market_price, opt_type)
+
+
+def _black76_greeks(spot: float, strike: float, t_years: float, sigma: float, opt_type: str = "CE") -> Dict[str, float]:
+    """
+    Full Black-76 (r=0) Greeks for a futures option.
+
+    Returned units:
+      delta          : per 1.0 change in underlying
+      gamma          : per 1.0 change in underlying
+      theta_per_day  : option points per calendar day
+      vega_per_1pct  : option points per 1 volatility point (1%)
+      rho_per_1pct   : option points per 1% rate change (r=0 approximation)
+    """
+    if spot <= 0 or strike <= 0 or t_years <= 0 or sigma <= 0:
+        return {"delta": 0.0, "gamma": 0.0, "theta_per_day": 0.0,
+                "vega_per_1pct": 0.0, "rho_per_1pct": 0.0}
+    sqrt_t = math.sqrt(t_years)
+    d1 = (math.log(spot / strike) + 0.5 * sigma * sigma * t_years) / (sigma * sqrt_t)
+    pdf_d1 = _norm_pdf(d1)
+    opt = opt_type.upper()
+
+    if opt == "CE":
+        delta = _norm_cdf(d1)
+        price = spot * _norm_cdf(d1) - strike * _norm_cdf(d1 - sigma * sqrt_t)
+    else:
+        delta = _norm_cdf(d1) - 1.0
+        price = strike * _norm_cdf(-(d1 - sigma * sqrt_t)) - spot * _norm_cdf(-d1)
+
+    gamma = pdf_d1 / (spot * sigma * sqrt_t)
+    theta_annual = -(spot * pdf_d1 * sigma) / (2.0 * sqrt_t)
+    vega_annual = spot * pdf_d1 * sqrt_t
+    rho_annual = -t_years * price
+    return {
+        "delta": round(delta, 5),
+        "gamma": round(gamma, 7),
+        "theta_per_day": round(theta_annual / 365.0, 4),
+        "vega_per_1pct": round(vega_annual / 100.0, 4),
+        "rho_per_1pct": round(rho_annual / 100.0, 4),
+    }
+
+
 def solve_implied_vol(spot: float, strike: float, t_years: float, market_price: float, opt_type: str = "CE") -> float:
     """Bisection solver for Black-76 implied volatility (annualized decimal, e.g. 0.14 = 14%)."""
     if spot <= 0 or strike <= 0 or t_years <= 0 or market_price <= 0:

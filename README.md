@@ -7,6 +7,12 @@
 
 **TradeAI** is a real-time NSE Futures & Options analysis, market structure scanner, and paper-trading dashboard built with Python (Flask + WebSocket) and native Android mobile integration.
 
+> **New: Tradeal Pro analytics dashboard.** `/` now serves the institutional
+> analytics cockpit (option chain, OI/IV analytics, Greeks, breadth, payoff
+> builder, portfolio and alerts). The legacy trading cockpit remains at
+> `/classic` and `/dashboard`. See **[docs/TRADEAL_PRO.md](docs/TRADEAL_PRO.md)**
+> for architecture, API, formulas, data-integrity rules and deployment notes.
+
 ---
 
 ## 🌟 Highlights & Features

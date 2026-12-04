@@ -94,14 +94,38 @@ def test_strategy_f_all_scenarios_and_indices():
 def test_flask_endpoints_smoke():
     client = flask_app.app.test_client()
 
-    # Dashboard HTML contains 5m Chart Modal & Position Guardian Panel
+    # Root is now the Tradeal Pro analytics terminal.
     r_home = client.get("/")
     assert r_home.status_code == 200
     html = r_home.data.decode("utf-8")
-    assert "signalChartModalOverlay" in html
-    assert "popBtnChart" in html
-    assert "positionGuardianCard" in html
-    assert "guardianDayPnl" in html
+    assert "Tradeal" in html
+    assert "option-chain-card" in html
+    assert "tpSettingsDrawer" in html
+    assert "No live orders" in html or "read-only" in html
+
+    # The original live order desk remains available at /classic.
+    r_classic = client.get("/classic")
+    assert r_classic.status_code == 200
+    classic_html = r_classic.data.decode("utf-8")
+    assert "signalChartModalOverlay" in classic_html
+    assert "popBtnChart" in classic_html
+    assert "positionGuardianCard" in classic_html
+    assert "guardianDayPnl" in classic_html
+
+    # Pro health endpoint always responds, even without a Kite session.
+    r_health = client.get("/api/pro/health")
+    assert r_health.status_code == 200
+    health = r_health.get_json()
+    assert health["ok"] is True
+    assert "logged_in" in health
+    assert "connection" in health
+
+    # Missing-session endpoints degrade to ok:false / N/A instead of 500s.
+    for path in ("/api/pro/market", "/api/pro/breadth", "/api/pro/chain",
+                 "/api/pro/accounts", "/api/pro/fii_dii", "/api/pro/alerts"):
+        r = client.get(path)
+        assert r.status_code == 200, path
+        assert isinstance(r.get_json(), dict), path
 
     # Status endpoint
     r_status = client.get("/api/status")

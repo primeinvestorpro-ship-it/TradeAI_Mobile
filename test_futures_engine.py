@@ -163,7 +163,7 @@ def test_build_futures_universe_for_index_and_stock():
         {"instrument_token": 256265, "tradingsymbol": "NIFTY 50", "segment": "INDICES"},
         {"instrument_token": 738561, "tradingsymbol": "RELIANCE", "segment": "NSE"},
     ]
-    mock_kite.get_nfo_futures_instrument.side_effect = lambda name: {
+    mock_kite.get_nfo_futures_instrument.side_effect = lambda name, **kwargs: {
         "NIFTY": {
             "instrument_token": 99901,
             "tradingsymbol": "NIFTY26OCTFUT",
@@ -260,10 +260,11 @@ def test_expiry_rollover_logic():
     assert fut["expiry"] == t_nov
     assert fut["tradingsymbol"] == "AMBUJACEM26NOVFUT"
 
-    # Options rollover
+    # Options keep the nearest available expiry (the dashboard exposes an
+    # explicit expiry selector rather than forcing a rollover).
     opt_exp, opt_chain = kc.get_nfo_option_chain("AMBUJACEM", today=t_today)
-    assert opt_exp == t_nov
-    assert opt_chain[0]["tradingsymbol"] == "AMBUJACEM26NOV370CE"
+    assert opt_exp == t_oct
+    assert opt_chain[0]["tradingsymbol"] == "AMBUJACEM26OCT370CE"
 
 
 def test_api_scanner_order_endpoint():
@@ -311,6 +312,11 @@ def test_api_scanner_order_endpoint():
         quantity=1200,
         product="NRML",
     )
+
+    # Restore global state so later tests do not inherit a mock client.
+    with flask_app.STATE_LOCK:
+        flask_app.STATE["logged_in"] = False
+        flask_app.STATE["kite_client"] = None
 
 
 

@@ -49,6 +49,7 @@ import trade_journal
 import alerts_notifier
 import chartink_handler
 import atm_edge_engine
+import pro_dashboard
 from kite_client import KiteClient, extract_request_token, load_cached_access_token, set_callback_result
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -433,6 +434,40 @@ def _handle_kite_redirect():
 
 @app.route("/")
 def index():
+    """Tradeal Pro analytics dashboard."""
+    if request.args.get("request_token") or request.args.get("status") in ("success", "error"):
+        resp = _handle_kite_redirect()
+        if resp is not None:
+            return resp
+
+    settings = load_settings()
+    user_name = None
+    with STATE_LOCK:
+        logged_in = STATE.get("logged_in", False)
+        client = STATE.get("kite_client")
+        if client and logged_in:
+            user_name = getattr(client, "_user_name", None)
+    try:
+        pro_settings = pro_dashboard._load_pro_settings()
+    except Exception:
+        pro_settings = {}
+    if user_name is not None:
+        user_name = user_name if isinstance(user_name, str) else None
+    return render_template(
+        "tradeal_pro.html",
+        settings=settings,
+        configured=settings_configured(settings),
+        restart=restart_status(),
+        logged_in=logged_in,
+        user_name=user_name,
+        pro_settings=json.dumps(pro_settings),
+    )
+
+
+@app.route("/classic")
+@app.route("/dashboard")
+def classic_dashboard():
+    """Original live trading desk retained for execution and risk controls."""
     if request.args.get("request_token") or request.args.get("status") in ("success", "error"):
         resp = _handle_kite_redirect()
         if resp is not None:
@@ -451,7 +486,7 @@ def index():
         configured=settings_configured(settings),
         restart=restart_status(),
         logged_in=logged_in,
-        user_name=user_name,
+        user_name=str(user_name) if isinstance(user_name, str) else None,
     )
 
 
@@ -824,7 +859,7 @@ def status():
     result = {
         "logged_in": logged_in,
         "running": running,
-        "user_name": user_name or ("Kite User" if logged_in else None),
+        "user_name": (user_name if isinstance(user_name, str) else None) or ("Kite User" if logged_in else None),
     }
     result.update(restart_status())
     return jsonify(result)
@@ -1926,7 +1961,8 @@ def guardian_status_route():
                 "account_id": aid,
                 "label": acc.get("label", aid),
                 "logged_in": True,
-                "user_name": getattr(client, "_user_name", acc.get("label", aid)),
+                "user_name": getattr(client, "_user_name", acc.get("label", aid))
+                if isinstance(getattr(client, "_user_name", None), str) else acc.get("label", aid),
                 "available_funds": funds,
                 **st,
             })
@@ -2527,6 +2563,20 @@ def _start_eod_journal_scheduler():
             time.sleep(60)
     t = threading.Thread(target=_worker, name="EODJournalSync", daemon=True)
     t.start()
+
+
+# ---------------------------------------------------------------------------
+# Tradeal Pro API blueprint
+# ---------------------------------------------------------------------------
+
+pro_dashboard.init_pro(
+    app,
+    state=STATE,
+    state_lock=STATE_LOCK,
+    load_settings=load_settings,
+    get_guardian_for_account=_get_guardian_for_account,
+    get_account_available_funds=_get_account_available_funds,
+)
 
 
 # ---------------------------------------------------------------------------
