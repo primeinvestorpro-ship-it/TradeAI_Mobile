@@ -16,8 +16,8 @@ sudo apt-get update -y
 sudo apt-get install -y git python3 python3-venv python3-pip nginx curl
 
 echo "[2/6] Opening ports 80 and 443 in Oracle Ubuntu firewall (iptables)..."
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 80 -j ACCEPT || true
-sudo iptables -I INPUT 6 -m state --state NEW -p tcp --dport 443 -j ACCEPT || true
+sudo iptables -I INPUT 1 -p tcp --dport 80 -j ACCEPT || true
+sudo iptables -I INPUT 1 -p tcp --dport 443 -j ACCEPT || true
 if command -v netfilter-persistent >/dev/null 2>&1; then
   sudo netfilter-persistent save || true
 fi
