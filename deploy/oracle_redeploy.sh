@@ -5,23 +5,40 @@
 # Safe to run repeatedly; it does not touch Nginx, iptables or .env.
 #
 # Usage on the Oracle VM:
-#   cd /opt/tradeai-pro && sudo bash deploy/oracle_redeploy.sh
+#   cd /opt/tradeai-pro && git pull origin main && sudo bash deploy/oracle_redeploy.sh
 # ==============================================================================
 set -euo pipefail
 
 APP_DIR="/opt/tradeai-pro"
 SERVICE_NAME="tradeai-pro"
 
+if [ ! -d "${APP_DIR}/.git" ]; then
+  echo "ERROR: ${APP_DIR} is not a git checkout. Run deploy/oracle_hyderabad_setup.sh first." >&2
+  exit 1
+fi
+
+# The checkout is owned by the login user (ubuntu/opc). When this script runs
+# under sudo, keep git and pip running as that owner so permissions stay sane.
+REPO_OWNER="$(stat -c '%U' "${APP_DIR}")"
+
+as_owner() {
+  if [ "$(id -un)" = "${REPO_OWNER}" ]; then
+    "$@"
+  else
+    runuser -u "${REPO_OWNER}" -- "$@"
+  fi
+}
+
 cd "${APP_DIR}"
 
 echo "[1/4] Fetching latest main..."
-git fetch origin main
-git reset --hard origin/main
+as_owner git -c safe.directory="${APP_DIR}" fetch origin main
+as_owner git -c safe.directory="${APP_DIR}" reset --hard origin/main
 
 echo "[2/4] Refreshing Python dependencies..."
 if [ -x "${APP_DIR}/venv/bin/pip" ]; then
-  "${APP_DIR}/venv/bin/pip" install --upgrade pip >/dev/null
-  "${APP_DIR}/venv/bin/pip" install -r "${APP_DIR}/requirements.txt"
+  as_owner "${APP_DIR}/venv/bin/pip" install --upgrade pip >/dev/null
+  as_owner "${APP_DIR}/venv/bin/pip" install -r "${APP_DIR}/requirements.txt"
 else
   echo "WARNING: ${APP_DIR}/venv not found — run deploy/oracle_hyderabad_setup.sh first." >&2
 fi
