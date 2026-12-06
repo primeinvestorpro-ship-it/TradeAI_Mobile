@@ -33,7 +33,14 @@ cd "${APP_DIR}"
 
 echo "[1/4] Fetching latest main..."
 as_owner git -c safe.directory="${APP_DIR}" fetch origin main
-as_owner git -c safe.directory="${APP_DIR}" reset --hard origin/main
+
+# Fast-forward only: the VM may hold EOD journal commits written on the server.
+# Never reset --hard, or those commits would be lost.
+if ! as_owner git -c safe.directory="${APP_DIR}" merge --ff-only origin/main; then
+  echo "ERROR: local branch has diverged from origin/main." >&2
+  echo "Resolve manually (e.g. git pull --rebase) before redeploying." >&2
+  exit 1
+fi
 
 echo "[2/4] Refreshing Python dependencies..."
 if [ -x "${APP_DIR}/venv/bin/pip" ]; then
