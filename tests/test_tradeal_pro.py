@@ -244,6 +244,7 @@ def test_dashboard_template_contains_every_module(client):
         "greeks-analytics", "strategy-analytics", "charts-analytics", "portfolio-snapshot",
         "multi-account", "alerts-center", "tpGuardianSection", "tpEfgSection",
         "chainTbody", "tpSettingsDrawer", "tpAlertsModal",
+        "trader-toolkit", "ttkChart", "ttkMtfBody", "ttk-evidence",
     ):
         assert marker in html, marker
     assert "No live orders" in html or "read-only" in html
@@ -269,6 +270,65 @@ def test_market_and_chain_degrade_cleanly(client):
     chain = client.get("/api/pro/chain?ticker=NIFTY").get_json()
     assert chain["ok"] is False
     assert "error" in chain
+
+
+def test_toolkit_api_degrades_cleanly_without_kite(client):
+    data = client.get("/api/pro/toolkit?ticker=NIFTY&interval=5minute&days=5").get_json()
+    assert data["ok"] is False
+    assert "Kite" in data["error"]
+    assert data["ticker"] == "NIFTY"
+    assert data["interval"] == "5minute"
+    assert "candles" not in data
+
+
+def test_toolkit_api_builds_payload_from_stubbed_provider(client, monkeypatch):
+    import math
+
+    base = int(datetime.datetime(2026, 12, 1, 9, 15).timestamp())
+
+    def candles(up):
+        rows = []
+        for i in range(140):
+            drift = 100 + i * 0.4 if up else 220 - i * 0.4
+            close = drift + 5 * math.sin(i / 5.0)
+            rows.append({
+                "time": base + i * 300,
+                "open": round(close, 2),
+                "high": round(close + 0.6, 2),
+                "low": round(close - 0.6, 2),
+                "close": round(close, 2),
+                "volume": 1000 + i * 7,
+            })
+        return rows
+
+    def fake_chart(ticker, interval, days, force):
+        return {
+            "ok": True,
+            "ticker": ticker.upper(),
+            "interval": interval,
+            "candles": candles(up=interval != "60minute"),
+            "as_of": "2026-12-06 10:00:00 IST",
+            "source": "stub provider",
+            "session": "stub session",
+            "is_previous_session": False,
+            "data_mode": "live",
+        }
+
+    monkeypatch.setattr(pro_dashboard, "_client_and_login", lambda: (object(), True))
+    monkeypatch.setattr(pro_dashboard, "_chart_snapshot", fake_chart)
+    monkeypatch.setattr(pro_dashboard, "_TOOLKIT_CACHE", {})
+
+    data = client.get(
+        "/api/pro/toolkit?ticker=NIFTY&interval=5minute&days=5&force=1"
+    ).get_json()
+    assert data["ok"] is True
+    assert data["ticker"] == "NIFTY"
+    assert len(data["candles"]) == 140
+    assert data["engine_version"]
+    assert len(data["mtf"]["rows"]) == 4
+    assert any(r["status"] == "Conflicting" for r in data["mtf"]["rows"])
+    assert data["confluence"]["verdict"] in ("Bullish", "Bearish", "Neutral")
+    assert data["markers"]
 
 
 def test_fii_dii_unavailable_is_explicit(client):

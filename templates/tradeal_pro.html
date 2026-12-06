@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/static/tradeal_pro.css?v=1.7" />
+  <link rel="stylesheet" href="/static/tradeal_pro.css?v=1.8" />
 </head>
 <body>
   <svg class="icon-sprite" aria-hidden="true" focusable="false">
@@ -19,6 +19,7 @@
     <symbol id="i-greeks" viewBox="0 0 24 24"><path d="M5 18c4-11 6-11 10 0M8 14h8M18 5v14M16 7h4M16 17h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-strategy" viewBox="0 0 24 24"><path d="M4 18l6-12 5 9 5-7M4 21h16" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 20V4M4 20h16M7 16l4-5 3 2 5-7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+    <symbol id="i-toolkit" viewBox="0 0 24 24"><path d="M4 5h16v14H4zM4 9h16M8 9v10M12 9v10M16 9v10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/><path d="M7 16l3-3 3 2 4-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></symbol>
     <symbol id="i-portfolio" viewBox="0 0 24 24"><path d="M4 8h16v11H4zM9 8V5h6v3M4 12h16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></symbol>
     <symbol id="i-accounts" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3.5 20c.4-4 2.3-6 5.5-6s5.1 2 5.5 6M16 5.5a3 3 0 010 5.8M17 14c2.5.3 4 2.2 4.5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M6 17h12l-1.5-2.5V10a4.5 4.5 0 00-9 0v4.5zM10 20h4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></symbol>
@@ -115,6 +116,9 @@
         </button>
         <button class="tp-nav-item" data-nav="charts" data-target="charts-analytics">
           <svg class="icon"><use href="#i-chart"></use></svg><span>Charts</span>
+        </button>
+        <button class="tp-nav-item" data-nav="toolkit" data-target="trader-toolkit">
+          <svg class="icon"><use href="#i-toolkit"></use></svg><span>Trader Toolkit</span>
         </button>
         <button class="tp-nav-item" data-nav="portfolio" data-target="portfolio-snapshot">
           <svg class="icon"><use href="#i-portfolio"></use></svg><span>Portfolio</span>
@@ -595,6 +599,168 @@
         </article>
       </section>
 
+      <!-- Advanced Trader Toolkit: SMC / OB / FVG / liquidity / MTF -->
+      <section class="tp-card ttk-card" id="trader-toolkit" aria-label="Advanced Trader Toolkit">
+        <header class="tp-card-head ttk-head">
+          <div class="tp-card-title">
+            <span class="tp-title-icon ttk-title-icon">◈</span>
+            <div>
+              <h2>Advanced Trader Toolkit · <span id="ttkTicker">NIFTY</span></h2>
+              <p id="ttkSubtitle">SMC · order blocks · fair value gaps · liquidity · multi-timeframe confluence</p>
+            </div>
+          </div>
+          <div class="ttk-controls">
+            <div class="tp-tf-row" id="ttkTimeframes" role="group" aria-label="Toolkit timeframe">
+              <button type="button" class="tp-tf active" data-ttk-interval="5minute" data-ttk-days="5">5m</button>
+              <button type="button" class="tp-tf" data-ttk-interval="15minute" data-ttk-days="10">15m</button>
+              <button type="button" class="tp-tf" data-ttk-interval="60minute" data-ttk-days="20">1h</button>
+              <button type="button" class="tp-tf" data-ttk-interval="day" data-ttk-days="120">1D</button>
+            </div>
+            <button type="button" class="tp-ghost-btn ttk-refresh" id="ttkRefresh" title="Reload toolkit analysis">
+              <svg class="icon"><use href="#i-refresh"></use></svg>
+            </button>
+          </div>
+        </header>
+
+        <div class="ttk-statusbar">
+          <span class="ttk-pill" id="ttkDataStatus"><span class="dot dot-grey"></span> Connecting…</span>
+          <span class="ttk-status-item" id="ttkAsOf">—</span>
+          <span class="ttk-status-item" id="ttkSource">Kite Connect historical · MCP-compatible adapter</span>
+          <span class="ttk-status-item ttk-status-right" id="ttkFreshness">Freshness —</span>
+        </div>
+
+        <div class="ttk-layout">
+          <div class="ttk-main">
+            <div class="ttk-verdict">
+              <div class="ttk-verdict-copy">
+                <span class="ttk-kicker">Confluence verdict</span>
+                <strong id="ttkVerdict">—</strong>
+                <span id="ttkVerdictSub">Waiting for candles</span>
+              </div>
+              <div class="ttk-scoreboard">
+                <div class="ttk-score-row">
+                  <span>Bullish</span>
+                  <div class="ttk-meter"><i id="ttkBullBar" class="ttk-meter-bull"></i></div>
+                  <strong id="ttkBullScore">0</strong>
+                </div>
+                <div class="ttk-score-row">
+                  <span>Bearish</span>
+                  <div class="ttk-meter"><i id="ttkBearBar" class="ttk-meter-bear"></i></div>
+                  <strong id="ttkBearScore">0</strong>
+                </div>
+                <div class="ttk-score-meta">
+                  <span>Confidence <strong id="ttkConfidence">—</strong></span>
+                  <span id="ttkFreshnessInline">—</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="ttk-chart-wrap">
+              <div class="ttk-chart" id="ttkChart"></div>
+              <div class="ttk-zones" id="ttkZones" aria-hidden="true"></div>
+              <div class="ttk-chart-empty hidden" id="ttkChartEmpty">Kite session not connected — no candles are fabricated.</div>
+            </div>
+
+            <div class="ttk-legend" id="ttkLegend">
+              <span class="ttk-legend-label">Overlays</span>
+              <button type="button" class="ttk-toggle active" data-ttk-overlay="ema">EMA 20/50</button>
+              <button type="button" class="ttk-toggle active" data-ttk-overlay="ob">Order blocks</button>
+              <button type="button" class="ttk-toggle active" data-ttk-overlay="fvg">FVG</button>
+              <button type="button" class="ttk-toggle" data-ttk-overlay="fib">Fib</button>
+              <button type="button" class="ttk-toggle active" data-ttk-overlay="markers">BOS/CHoCH</button>
+              <span class="ttk-level-chips">
+                <span class="ttk-chip ttk-chip-support">S <strong id="ttkSupport">—</strong></span>
+                <span class="ttk-chip ttk-chip-resistance">R <strong id="ttkResistance">—</strong></span>
+              </span>
+            </div>
+          </div>
+
+          <aside class="ttk-side">
+            <div class="ttk-tiles">
+              <article class="ttk-tile">
+                <span>Trend</span>
+                <strong id="ttkTrendTile">—</strong>
+                <small id="ttkTrendSub">—</small>
+              </article>
+              <article class="ttk-tile">
+                <span>Structure</span>
+                <strong id="ttkStructureTile">—</strong>
+                <small id="ttkStructureSub">—</small>
+              </article>
+              <article class="ttk-tile">
+                <span>Order block</span>
+                <strong id="ttkObTile">—</strong>
+                <small id="ttkObSub">—</small>
+              </article>
+              <article class="ttk-tile">
+                <span>FVG</span>
+                <strong id="ttkFvgTile">—</strong>
+                <small id="ttkFvgSub">—</small>
+              </article>
+              <article class="ttk-tile">
+                <span>Liquidity</span>
+                <strong id="ttkLiqTile">—</strong>
+                <small id="ttkLiqSub">—</small>
+              </article>
+              <article class="ttk-tile">
+                <span>Fibonacci</span>
+                <strong id="ttkFibTile">—</strong>
+                <small id="ttkFibSub">—</small>
+              </article>
+            </div>
+
+            <div class="ttk-mtf">
+              <div class="ttk-mtf-head">
+                <h3>Multi-timeframe scanner</h3>
+                <span id="ttkMtfStatus">—</span>
+              </div>
+              <div class="tp-table-wrap ttk-mtf-wrap">
+                <table class="tp-mini-table ttk-mtf-table">
+                  <thead>
+                    <tr><th>TF</th><th>Trend</th><th>Structure</th><th>SMC</th><th>Momentum</th><th>Status</th></tr>
+                  </thead>
+                  <tbody id="ttkMtfBody">
+                    <tr><td colspan="6" class="muted-cell">Waiting for multi-timeframe candles…</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </aside>
+        </div>
+
+        <details class="ttk-evidence">
+          <summary>
+            <span>Evidence, detections &amp; assumptions</span>
+            <span id="ttkEventCount">0 events</span>
+          </summary>
+          <div class="ttk-evidence-grid">
+            <div>
+              <h4>Structure events</h4>
+              <ul id="ttkEvents" class="ttk-list"><li>—</li></ul>
+            </div>
+            <div>
+              <h4>Order blocks</h4>
+              <ul id="ttkObs" class="ttk-list"><li>—</li></ul>
+            </div>
+            <div>
+              <h4>Fair value gaps</h4>
+              <ul id="ttkFvgs" class="ttk-list"><li>—</li></ul>
+            </div>
+            <div>
+              <h4>Liquidity &amp; Fibonacci</h4>
+              <ul id="ttkLiqs" class="ttk-list"><li>—</li></ul>
+            </div>
+          </div>
+          <div class="ttk-notes" id="ttkNotes">Signals are calculated from confirmed candles. The live candle is provisional until it closes.</div>
+        </details>
+
+        <div class="ttk-footnote" id="ttkAssumption">
+          Definitions are configurable heuristics (displacement ATR, equal-level ATR tolerance, pivot strength).
+          Data comes from the project's Kite Connect adapter, which maps to the Kite MCP historical/quote tools.
+          A high confluence score is not a guarantee of profit.
+        </div>
+      </section>
+
       <!-- Greeks / OI deep dive -->
       <section class="tp-deep-grid">
         <article class="tp-card tp-greeks-analytics" id="greeks-analytics">
@@ -960,6 +1126,7 @@
   </script>
   <script src="/static/lightweight-charts.standalone.production.js"></script>
   <script src="/static/socket.io.min.js"></script>
-  <script src="/static/tradeal_pro.js?v=2.7" defer></script>
+  <script src="/static/tradeal_pro.js?v=2.8" defer></script>
+  <script src="/static/trader_toolkit.js?v=1.0" defer></script>
 </body>
 </html>

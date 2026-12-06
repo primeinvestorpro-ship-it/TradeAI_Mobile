@@ -29,6 +29,7 @@ from flask import Blueprint, jsonify, request
 import account_manager
 import futures_engine
 import pro_analytics as pa
+import trader_toolkit as tt
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 DATA_DIR = os.path.join(BASE_DIR, "data")
@@ -44,6 +45,7 @@ _SPARK_CACHE: Dict[str, Dict[str, Any]] = {}
 _BREADTH_CACHE = {"ts": 0.0, "data": None}
 _CHAIN_CACHE: Dict[str, Dict[str, Any]] = {}
 _CHART_CACHE: Dict[str, Dict[str, Any]] = {}
+_TOOLKIT_CACHE: Dict[str, Dict[str, Any]] = {}
 _HISTORY: List[Dict[str, Any]] = []
 _HISTORY_LOADED = False
 _HISTORY_LAST_WRITE = 0.0
@@ -952,6 +954,75 @@ def _chart_snapshot(ticker: str, interval: str, days: int, force: bool) -> Dict[
 
 
 # ---------------------------------------------------------------------------
+# Advanced Trader Toolkit (SMC / OB / FVG / liquidity / MTF confluence)
+# ---------------------------------------------------------------------------
+
+def _toolkit_snapshot(ticker: str, interval: str, days: int, force: bool = False) -> Dict[str, Any]:
+    """
+    Build the Advanced Trader Toolkit card payload.
+
+    Candles come from the same provider adapter used by ``/api/pro/chart``.
+    The adapter is MCP-compatible (``get_ltp`` / ``get_ohlc`` /
+    ``get_historical_data`` map directly); today it is backed by Kite Connect
+    so no second authentication flow or duplicate feed is introduced.
+    """
+    interval = interval if interval in ALLOWED_CHART_INTERVALS else "5minute"
+    days = max(1, min(30, int(days or 1)))
+    key = f"{ticker}|{interval}|{days}"
+    with _LOCK:
+        cached = _TOOLKIT_CACHE.get(key)
+        if cached and not force and time.time() - cached["ts"] < 20.0:
+            return cached["data"]
+    client, logged_in = _client_and_login()
+    if not client or not logged_in:
+        return {
+            "ok": False,
+            "error": "Kite session not connected",
+            "ticker": ticker.upper(),
+            "interval": interval,
+            "source": "Kite Connect historical (MCP-compatible adapter)",
+            "as_of": _iso_now(),
+        }
+    primary = _chart_snapshot(ticker, interval, days, force)
+    if not primary.get("ok"):
+        return {
+            "ok": False,
+            "error": primary.get("error") or "Chart data unavailable",
+            "ticker": ticker.upper(),
+            "interval": interval,
+            "source": primary.get("source"),
+            "as_of": _iso_now(),
+        }
+    snapshots: Dict[str, Dict[str, Any]] = {interval: primary}
+    for tf, _label in tt.TIMEFRAMES:
+        if tf == interval:
+            continue
+        try:
+            snapshots[tf] = _chart_snapshot(ticker, tf, tt.MTF_DAYS.get(tf, days), False)
+        except Exception as exc:  # noqa: BLE001 - one timeframe must not blank the card
+            snapshots[tf] = {"ok": False, "error": str(exc), "interval": tf,
+                             "source": "Kite Connect historical"}
+    try:
+        data = tt.build_toolkit(ticker, primary, snapshots)
+    except Exception as exc:  # noqa: BLE001 - report, never fabricate
+        data = {
+            "ok": False,
+            "error": f"Toolkit analysis failed: {exc}",
+            "ticker": ticker.upper(),
+            "interval": interval,
+            "source": "Kite Connect historical (MCP-compatible adapter)",
+            "as_of": _iso_now(),
+        }
+    if data.get("ok"):
+        data["as_of"] = _iso_now()
+        data["source"] = data.get("source") or "Kite Connect historical (MCP-compatible adapter)"
+        data["data_mode"] = data.get("data_mode") or ("historical" if primary.get("is_previous_session") else "live")
+    with _LOCK:
+        _TOOLKIT_CACHE[key] = {"ts": time.time(), "data": data}
+    return data
+
+
+# ---------------------------------------------------------------------------
 # Strategy analytics
 # ---------------------------------------------------------------------------
 
@@ -1103,6 +1174,14 @@ def chart():
     interval = (request.args.get("interval") or "5minute").strip()
     days = int(request.args.get("days") or 1)
     return jsonify(_chart_snapshot(ticker, interval, days, bool(request.args.get("force"))))
+
+
+@pro_bp.get("/api/pro/toolkit")
+def toolkit():
+    ticker = (request.args.get("ticker") or _settings().get("ticker") or "NIFTY").strip().upper()
+    interval = (request.args.get("interval") or "5minute").strip()
+    days = int(request.args.get("days") or 5)
+    return jsonify(_toolkit_snapshot(ticker, interval, days, bool(request.args.get("force"))))
 
 
 @pro_bp.get("/api/pro/strategy")
