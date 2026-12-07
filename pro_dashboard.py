@@ -46,6 +46,7 @@ _BREADTH_CACHE = {"ts": 0.0, "data": None}
 _CHAIN_CACHE: Dict[str, Dict[str, Any]] = {}
 _CHART_CACHE: Dict[str, Dict[str, Any]] = {}
 _TOOLKIT_CACHE: Dict[str, Dict[str, Any]] = {}
+_FUNDS_CACHE: Dict[str, Dict[str, Any]] = {}
 _HISTORY: List[Dict[str, Any]] = []
 _HISTORY_LOADED = False
 _HISTORY_LAST_WRITE = 0.0
@@ -60,7 +61,7 @@ INDICES = (
 )
 
 DEFAULT_PRO_SETTINGS = {
-    "refresh_seconds": 15,
+    "refresh_seconds": 3,
     "default_ticker": "NIFTY",
     "default_strikes_n": 10,
     "density": "compact",
@@ -284,7 +285,7 @@ def _market_snapshot(force: bool = False) -> Dict[str, Any]:
         }
     with _LOCK:
         cached = _MARKET_CACHE["data"]
-        if cached and not force and time.time() - _MARKET_CACHE["ts"] < 3.0:
+        if cached and not force and time.time() - _MARKET_CACHE["ts"] < 1.5:
             return cached
     try:
         quote = client.get_quote([row[2] for row in INDICES]) or {}
@@ -373,7 +374,7 @@ def _chain_snapshot(ticker: str, expiry: Optional[str], strikes_n: int, force: b
     key = f"{ticker}|{expiry or ''}|{strikes_n}"
     with _LOCK:
         cached = _CHAIN_CACHE.get(key)
-        if cached and not force and time.time() - cached["ts"] < 4.0:
+        if cached and not force and time.time() - cached["ts"] < 2.0:
             return cached["data"]
     client, logged_in = _client_and_login()
     if not client or not logged_in:
@@ -481,10 +482,19 @@ def _accounts_snapshot(selected: str = "all") -> Dict[str, Any]:
                 state = {}
         funds = None
         if client is not None:
-            try:
-                funds = ctx["get_account_available_funds"](client, aid)
-            except Exception:
-                funds = None
+            now_f = time.time()
+            with _LOCK:
+                fc = _FUNDS_CACHE.get(aid)
+            if fc and (now_f - fc["ts"] < 15.0):
+                funds = fc["val"]
+            else:
+                try:
+                    funds = ctx["get_account_available_funds"](client, aid)
+                    if funds is not None:
+                        with _LOCK:
+                            _FUNDS_CACHE[aid] = {"ts": now_f, "val": funds}
+                except Exception:
+                    funds = fc["val"] if fc else None
         day_pnl = _num(state.get("day_total_pnl"))
         mtm = _num(state.get("current_mtm"))
         positions = []

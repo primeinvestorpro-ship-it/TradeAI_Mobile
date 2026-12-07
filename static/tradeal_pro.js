@@ -14,7 +14,7 @@
     loggedIn: !!BOOT.loggedIn,
     userName: BOOT.userName || "Trader",
     settings: Object.assign({
-      refresh_seconds: 15,
+      refresh_seconds: 3,
       default_ticker: "NIFTY",
       default_strikes_n: 10,
       density: "compact",
@@ -1768,7 +1768,7 @@
 
     $("#settingsSave").addEventListener("click", function () {
       var patch = {
-        refresh_seconds: parseInt($("#refreshControl").value, 10) || 15,
+        refresh_seconds: parseInt($("#refreshControl").value, 10) || 3,
         default_ticker: ($("#defaultTickerControl").value || "NIFTY").trim().toUpperCase(),
         density: S.settings.density,
         theme: S.settings.theme,
@@ -1882,7 +1882,7 @@
   }
 
   function restartPolling() {
-    var base = Math.max(5, Math.min(120, parseInt(S.settings.refresh_seconds, 10) || 15));
+    var base = Math.max(2, Math.min(120, parseInt(S.settings.refresh_seconds, 10) || 3));
     every("market", base * 1000, function () {
       if (document.hidden) return;
       guard("market", api("/api/pro/market")).then(function (res) {
@@ -1890,7 +1890,7 @@
         else if (res) renderMarket(res);
       });
     });
-    every("chain", Math.max(8, base) * 1000, function () {
+    every("chain", Math.max(3, base) * 1000, function () {
       if (document.hidden) return;
       loadChain(false);
     });
@@ -1898,11 +1898,11 @@
       if (document.hidden) return;
       guard("breadth", api("/api/pro/breadth")).then(function (res) { if (res && res.ok) renderBreadth(res); });
     });
-    every("accounts", 30000, function () {
+    every("accounts", 2000, function () {
       if (document.hidden) return;
       guard("accounts", api("/api/pro/accounts")).then(function (res) { if (res && res.ok) renderAccounts(res); });
     });
-    every("alerts", 30000, function () {
+    every("alerts", 10000, function () {
       if (document.hidden) return;
       loadAlerts();
     });
@@ -1926,14 +1926,16 @@
       socket.on("connect", function () { setConnection("live", "Feed linked"); });
       socket.on("disconnect", function () { setConnection("delayed", "Reconnecting"); });
       socket.on("guardian_update", function (state) {
-        if (S.accounts && state && state.account_id) {
+        if (state && state.account_id) {
           var now = Date.now();
-          if (!S._lastGdSocketRefresh || (now - S._lastGdSocketRefresh > 10000)) {
+          if (!S._lastGdSocketRefresh || (now - S._lastGdSocketRefresh > 1000)) {
             S._lastGdSocketRefresh = now;
             clearTimeout(S.guardianDebounce);
             S.guardianDebounce = setTimeout(function () {
+              if (document.hidden) return;
               guard("accounts", api("/api/pro/accounts")).then(function (res) { if (res && res.ok) renderAccounts(res); });
-            }, 2500);
+              if (typeof window.tpLoadGuardianStatus === "function") window.tpLoadGuardianStatus();
+            }, 150);
           }
         }
       });
@@ -2453,8 +2455,8 @@
     }).then(function () { tpLoadGuardianStatus(); });
   };
 
-  setTimeout(tpLoadGuardianStatus, 1800);
-  setInterval(function () { if (!document.hidden) tpLoadGuardianStatus(); }, 12000);
+  setTimeout(tpLoadGuardianStatus, 500);
+  setInterval(function () { if (!document.hidden) tpLoadGuardianStatus(); }, 2000);
 
   /* ------------------------------------------------------------------ */
   /* TradeAIPro: View Mode Switcher & Strategy E/F/G Scanner + Alerts   */
