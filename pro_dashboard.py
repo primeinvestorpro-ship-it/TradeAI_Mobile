@@ -75,7 +75,7 @@ DEFAULT_PRO_SETTINGS = {
 # ---------------------------------------------------------------------------
 
 def init_pro(app, *, state, state_lock, load_settings, get_guardian_for_account,
-             get_account_available_funds):
+             get_account_available_funds, notifier=None):
     """Register the blueprint and inject thin adapters to the host app."""
     app.extensions["tradeal_pro"] = {
         "state": state,
@@ -83,6 +83,7 @@ def init_pro(app, *, state, state_lock, load_settings, get_guardian_for_account,
         "load_settings": load_settings,
         "get_guardian_for_account": get_guardian_for_account,
         "get_account_available_funds": get_account_available_funds,
+        "notifier": notifier,
     }
     app.register_blueprint(pro_bp)
 
@@ -825,14 +826,94 @@ def _fetch_livemint_volatility_news(force: bool = False) -> List[Dict[str, Any]]
 
 
 def _alerts_snapshot(ticker: str, thresholds: Dict[str, Any], force: bool = False) -> Dict[str, Any]:
-    alerts = _fetch_livemint_volatility_news(force=force)
+    ticker_u = (ticker or "NIFTY").strip().upper()
+    with _LOCK:
+        mkt = _MARKET_CACHE.get("data") or {}
+        breadth = _BREADTH_CACHE.get("data") or {}
+        chain_data = None
+        chain_ts = None
+        for k, entry in _CHAIN_CACHE.items():
+            if k.startswith(f"{ticker_u}|"):
+                chain_data = entry.get("data")
+                chain_ts = entry.get("ts")
+                break
+
+    indices = mkt.get("indices") or []
+    feed_age = (time.time() - chain_ts) if chain_ts else None
+    live_alerts: List[Dict[str, Any]] = []
+    for al in pa.evaluate_alerts(
+        indices=indices,
+        chain=chain_data,
+        breadth=breadth if breadth.get("ok") else None,
+        thresholds=thresholds,
+        feed_age_seconds=feed_age,
+    ):
+        al["is_live"] = True
+        live_alerts.append(al)
+
+    ctx = None
+    try:
+        ctx = _ctx()
+    except Exception:
+        ctx = None
+
+    notifier = ctx.get("notifier") if ctx else None
+    if notifier is not None:
+        for al in live_alerts:
+            sym = al.get("symbol") or ticker_u
+            metric = al.get("metric") or al.get("category") or "Alert"
+            msg = f"🔔 *TradeAI Alert ({sym})*\n{metric}: {al.get('message') or ''}"
+            try:
+                notifier.enqueue(
+                    "pro_alert",
+                    msg,
+                    dedup_key=f"pro:{sym}:{metric}",
+                    cooldown_sec=300.0,
+                )
+            except Exception:
+                pass
+
+    if ctx and ctx.get("get_guardian_for_account"):
+        try:
+            for cfg in account_manager.load_accounts(ctx["load_settings"]):
+                aid = cfg.get("id", "primary")
+                _, gd = ctx["get_guardian_for_account"](aid)
+                if gd is None:
+                    continue
+                st = gd.get_state() or {}
+                for ga in (st.get("alerts") or [])[:5]:
+                    live_alerts.append({
+                        "time": str(ga.get("time") or ga.get("ts") or "")[-8:],
+                        "symbol": ga.get("symbol") or cfg.get("label") or aid,
+                        "category": "Guardian",
+                        "metric": str(ga.get("type") or "RISK").upper(),
+                        "current": None,
+                        "tone": "negative" if "SL" in str(ga.get("type") or "").upper() else "positive",
+                        "message": ga.get("message") or ga.get("msg") or str(ga),
+                        "status": "high" if "SL" in str(ga.get("type") or "").upper() else "observed",
+                        "is_live": True,
+                    })
+        except Exception:
+            pass
+
+    macro_alerts = _fetch_livemint_volatility_news(force=force)
+    combined = live_alerts + macro_alerts
+    tg_status = {"enabled": False, "configured": False}
+    if notifier is not None:
+        try:
+            tg_status = notifier.get_status()
+        except Exception:
+            pass
+
     return {
         "ok": True,
-        "alerts": alerts,
+        "alerts": combined,
+        "live_count": len(live_alerts),
         "thresholds": thresholds,
+        "telegram": tg_status,
         "as_of": _iso_now(),
         "market_open": _is_market_open(),
-        "source": "LiveMint RSS (Global & Indian Volatility · Today & Yesterday)",
+        "source": "Live Thresholds + Guardian + LiveMint RSS",
     }
 
 

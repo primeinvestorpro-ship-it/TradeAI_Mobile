@@ -2677,6 +2677,7 @@ pro_dashboard.init_pro(
     load_settings=load_settings,
     get_guardian_for_account=_get_guardian_for_account,
     get_account_available_funds=_get_account_available_funds,
+    notifier=WHATSAPP_NOTIFIER,
 )
 
 

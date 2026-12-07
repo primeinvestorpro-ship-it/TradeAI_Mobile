@@ -1903,23 +1903,33 @@
     var list = $("#alertList");
     var filtered = S.alerts.filter(function (a) {
       if (S.alertFilter === "all") return true;
+      if (S.alertFilter === "live") return !!a.is_live;
       return String(a.category || "").toLowerCase() === String(S.alertFilter || "").toLowerCase();
     });
     if (list) {
       list.innerHTML = filtered.length ? filtered.map(function (a) {
         var isHigh = a.status === "high" || a.tone === "negative";
-        var icon = isHigh ? "🔴" : "🟡";
+        var icon = a.is_live ? (isHigh ? "🚨" : "⚡") : (isHigh ? "🔴" : "🟡");
         var titleHtml = a.link
           ? '<a href="' + esc(a.link) + '" target="_blank" rel="noopener" style="color:inherit;text-decoration:none;border-bottom:1px dotted rgba(148,163,184,0.4);">' + esc(a.message || a.title || "") + " ↗</a>"
           : esc(a.message || a.title || "");
+        var headLabel = a.is_live
+          ? esc(a.symbol || "LIVE") + " · " + esc(a.category || a.metric || "ALERT")
+          : esc(a.category || a.symbol || "MACRO") + " · " + esc(a.metric || "MARKET CUE");
         return '<div class="tp-alert-row ' + (isHigh ? "negative" : "") + '">' +
           '<span class="tp-alert-icon" style="font-size:11px;">' + icon + "</span>" +
-          '<div class="tp-alert-copy"><strong>' + esc(a.category || a.symbol || "MACRO") + " · " + esc(a.metric || "MARKET CUE") + "</strong>" +
+          '<div class="tp-alert-copy"><strong>' + headLabel + "</strong>" +
           '<span style="display:block;line-height:1.35;">' + titleHtml + "</span></div>" +
           '<span class="tp-alert-time" style="white-space:nowrap;">' + esc(a.time || "") + "</span></div>";
-      }).join("") : '<div class="tp-empty-inline">No LiveMint Global/India volatility news for Today or Yesterday in this category.</div>';
+      }).join("") : '<div class="tp-empty-inline">No alerts triggered in this category yet.</div>';
     }
-    setText("alertAsOf", data.as_of ? "LiveMint · " + timeOnly(data.as_of) : "—");
+    var tgBadge = $("#tgAlertBadge");
+    if (tgBadge && data.telegram) {
+      var tgOn = !!(data.telegram.enabled && data.telegram.configured);
+      tgBadge.textContent = tgOn ? "TG ON" : (data.telegram.configured ? "TG PAUSED" : "TG OFF");
+      tgBadge.style.color = tgOn ? "#34D399" : "";
+    }
+    setText("alertAsOf", data.as_of ? (data.live_count ? data.live_count + " live · " : "") + timeOnly(data.as_of) : "—");
     var badge = $("#tpBellBadge");
     if (badge) {
       badge.textContent = String(S.alerts.length);
@@ -2293,8 +2303,68 @@
     $("#alertsRefresh").addEventListener("click", function () { loadAlerts(true); });
     $("#alertsConfigBtn").addEventListener("click", function () {
       applySettingsToControls();
+      api("/api/alerts/whatsapp").then(function (res) {
+        if (res && res.ok && res.config) {
+          var c = res.config;
+          var en = $("#modalTgEnabled"), tok = $("#modalTgToken"), cid = $("#modalTgChatId"), st = $("#modalTgStatus");
+          if (en) en.checked = !!c.enabled;
+          if (tok) tok.value = c.api_key || "";
+          if (cid) cid.value = c.phone || "";
+          if (st) st.textContent = "Provider: " + (c.provider || "telegram") + " · Sent: " + (res.sent_count || 0) + (res.last_error ? " · Error: " + res.last_error : "");
+        }
+      });
       $("#tpAlertsModal").classList.remove("hidden");
       $("#tpOverlay").classList.remove("hidden");
+    });
+    var tgDetect = $("#modalTgDetectBtn");
+    if (tgDetect) tgDetect.addEventListener("click", function () {
+      var tok = ($("#modalTgToken") && $("#modalTgToken").value || "").trim();
+      setText("modalTgStatus", "Detecting Telegram Chat ID…");
+      api("/api/alerts/telegram/detect", { method: "POST", body: { api_key: tok } }).then(function (res) {
+        if (res && res.ok && res.chat_id) {
+          if ($("#modalTgChatId")) $("#modalTgChatId").value = res.chat_id;
+          setText("modalTgStatus", "✅ Detected Chat ID " + res.chat_id + " (" + (res.user || "User") + ")");
+        } else {
+          setText("modalTgStatus", "❌ " + ((res && res.error) || "Could not detect — send /start to your bot first."));
+        }
+      });
+    });
+    var tgSave = $("#modalTgSaveBtn");
+    if (tgSave) tgSave.addEventListener("click", function () {
+      var payload = {
+        enabled: !!($("#modalTgEnabled") && $("#modalTgEnabled").checked),
+        provider: "telegram",
+        api_key: ($("#modalTgToken") && $("#modalTgToken").value || "").trim(),
+        phone: ($("#modalTgChatId") && $("#modalTgChatId").value || "").trim()
+      };
+      api("/api/alerts/whatsapp", { method: "POST", body: payload }).then(function (res) {
+        if (res && res.ok) {
+          setText("modalTgStatus", "✅ Telegram settings saved!");
+          toast("Telegram alert settings saved.", "success");
+          loadAlerts(true);
+        } else {
+          setText("modalTgStatus", "❌ " + ((res && res.error) || "Save failed"));
+        }
+      });
+    });
+    var tgTest = $("#modalTgTestBtn");
+    if (tgTest) tgTest.addEventListener("click", function () {
+      var payload = {
+        provider: "telegram",
+        api_key: ($("#modalTgToken") && $("#modalTgToken").value || "").trim(),
+        phone: ($("#modalTgChatId") && $("#modalTgChatId").value || "").trim()
+      };
+      setText("modalTgStatus", "Sending test message to Telegram…");
+      api("/api/alerts/whatsapp/test", { method: "POST", body: payload }).then(function (res) {
+        if (res && res.ok) {
+          if (res.chat_id && $("#modalTgChatId") && !$("#modalTgChatId").value.trim()) {
+            $("#modalTgChatId").value = res.chat_id;
+          }
+          setText("modalTgStatus", "✅ Test alert sent to Telegram!");
+        } else {
+          setText("modalTgStatus", "❌ " + ((res && res.error) || "Test failed"));
+        }
+      });
     });
     if ($("#reportsRefresh")) $("#reportsRefresh").addEventListener("click", loadReports);
 

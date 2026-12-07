@@ -998,11 +998,15 @@
 
         <article class="tp-card tp-alerts-card" id="alerts-center">
           <header class="tp-card-head">
-            <div class="tp-card-title"><span class="tp-title-icon tp-title-amber">📰</span><div><h2>LiveMint Volatility &amp; Macro Alerts</h2><p>RBI · Fed · War · Gold/Crude · India (Today &amp; Yesterday)</p></div></div>
-            <button class="tp-text-btn" id="alertsConfigBtn">Configure</button>
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-amber">📰</span><div><h2>Live Alerts &amp; Macro Cues</h2><p>Threshold triggers · Guardian · LiveMint Volatility</p></div></div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <span class="tp-live-mini" id="tgAlertBadge" title="Telegram alert status">TG —</span>
+              <button class="tp-text-btn" id="alertsConfigBtn">Configure</button>
+            </div>
           </header>
           <div class="tp-alert-tabs" id="alertTabs">
-            <button class="active" data-alert-filter="all">All Macro</button>
+            <button class="active" data-alert-filter="all">All</button>
+            <button data-alert-filter="live">Live Alerts</button>
             <button data-alert-filter="RBI / Fed">RBI / Fed</button>
             <button data-alert-filter="War / Global">War / Global</button>
             <button data-alert-filter="Gold / Crude">Gold / Crude</button>
@@ -1159,6 +1163,25 @@
         <div class="tp-field-row"><label>Breadth high %</label><input id="modalThBreadthHigh" type="number" step="1" value="70" /></div>
         <div class="tp-field-row"><label>Breadth low %</label><input id="modalThBreadthLow" type="number" step="1" value="30" /></div>
         <button class="tp-primary-btn" id="alertsModalSave">Save thresholds</button>
+        <hr style="border:0;border-top:1px solid var(--tp-border);margin:8px 0;" />
+        <h4 style="margin:0 0 6px;font-size:12px;">Telegram Bot Alerts</h4>
+        <div class="tp-field-row">
+          <label>Enable Telegram Alerts</label>
+          <label class="tp-switch"><input id="modalTgEnabled" type="checkbox" /><span class="tp-slider"></span></label>
+        </div>
+        <div class="tp-field-row"><label>Bot Token</label><input id="modalTgToken" type="password" placeholder="123456:ABC-DEF..." autocomplete="off" /></div>
+        <div class="tp-field-row">
+          <label>Chat ID</label>
+          <div style="display:flex;gap:6px;flex:1;">
+            <input id="modalTgChatId" type="text" placeholder="Auto-detect or enter Chat ID" style="flex:1;" />
+            <button type="button" class="tp-btn-xs" id="modalTgDetectBtn">Detect</button>
+          </div>
+        </div>
+        <div id="modalTgStatus" style="font-size:11px;color:var(--tp-muted);min-height:16px;"></div>
+        <div style="display:flex;gap:8px;margin-top:4px;">
+          <button type="button" class="tp-primary-btn" id="modalTgSaveBtn" style="flex:1;">Save Telegram</button>
+          <button type="button" class="tp-ghost-btn" id="modalTgTestBtn">Send Test</button>
+        </div>
       </div>
     </div>
   </div>
