@@ -35,7 +35,7 @@ if hasattr(sys.stdout, "reconfigure"):
     except Exception:
         pass
 
-from flask import Flask, jsonify, render_template, request, send_from_directory
+from flask import Flask, jsonify, redirect, render_template, request, send_from_directory, session, url_for
 from flask_socketio import SocketIO
 
 from concurrent.futures import ThreadPoolExecutor
@@ -51,6 +51,7 @@ import alerts_notifier
 import chartink_handler
 import atm_edge_engine
 import pro_dashboard
+import phone_auth
 from kite_client import KiteClient, extract_request_token, load_cached_access_token, set_callback_result
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -83,9 +84,67 @@ def restart_status():
 
 
 app = Flask(__name__)
-app.config["SECRET_KEY"] = os.urandom(24).hex()
+app.config["SECRET_KEY"] = phone_auth.get_or_create_secret_key(os.path.join(BASE_DIR, "data"))
 app.config["TEMPLATES_AUTO_RELOAD"] = True
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["PERMANENT_SESSION_LIFETIME"] = datetime.timedelta(hours=int(os.environ.get("AUTH_SESSION_HOURS", "24")))
 socketio = SocketIO(app, async_mode="threading")
+
+PHONE_AUTH = phone_auth.PhoneAuthManager(notifier_getter=lambda: globals().get("WHATSAPP_NOTIFIER"))
+
+
+@app.before_request
+def _require_phone_auth():
+    if app.config.get("TESTING") and not app.config.get("FORCE_PHONE_AUTH"):
+        return None
+    if not PHONE_AUTH.is_enabled():
+        return None
+    path = request.path or "/"
+    if path.startswith("/auth/") or path.startswith("/static/"):
+        return None
+    authed_phone = session.get("auth_phone")
+    if authed_phone and PHONE_AUTH.is_phone_authorized(authed_phone):
+        return None
+    if path.startswith("/api/") or path.startswith("/socket.io"):
+        return jsonify({"ok": False, "error": "Authentication required", "login_url": "/auth/login"}), 401
+    return redirect(url_for("auth_login_page"))
+
+
+@app.route("/auth/login", methods=["GET"])
+def auth_login_page():
+    if not PHONE_AUTH.is_enabled():
+        return redirect("/")
+    if session.get("auth_phone") and PHONE_AUTH.is_phone_authorized(session.get("auth_phone")):
+        return redirect("/")
+    return render_template("auth_login.html")
+
+
+@app.route("/auth/send-otp", methods=["POST"])
+def auth_send_otp():
+    data = request.get_json(force=True, silent=True) or {}
+    res = PHONE_AUTH.request_otp(data.get("phone", ""))
+    return jsonify(res), (200 if res.get("ok") else 403 if "Unauthorized" in (res.get("error") or "") else 400)
+
+
+@app.route("/auth/verify-otp", methods=["POST"])
+def auth_verify_otp():
+    data = request.get_json(force=True, silent=True) or {}
+    res = PHONE_AUTH.verify(data.get("phone", ""), data.get("code", ""))
+    if res.get("ok"):
+        session.permanent = True
+        session["auth_phone"] = res["phone"]
+        session["auth_at"] = time.time()
+        return jsonify({"ok": True})
+    return jsonify(res), (403 if "Unauthorized" in (res.get("error") or "") else 400)
+
+
+@app.route("/auth/logout", methods=["GET", "POST"])
+def auth_logout():
+    session.clear()
+    if request.method == "POST":
+        return jsonify({"ok": True})
+    return redirect(url_for("auth_login_page"))
 
 STATE_LOCK = threading.Lock()
 STATE = {

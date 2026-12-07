@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TradeAi Pro — Phone Verification</title>
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: radial-gradient(circle at top, #13213c 0%, #090f1d 60%, #050912 100%);
+      color: #e2e8f0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    .card {
+      width: min(410px, 100%);
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      border-radius: 16px;
+      padding: 26px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #10b981, #3b82f6);
+      display: grid; place-items: center; font-weight: 800; color: #fff;
+    }
+    h1 { margin: 0; font-size: 18px; font-weight: 800; color: #f8fafc; }
+    .sub { margin: 2px 0 0; font-size: 12px; color: #94a3b8; }
+    label { display: block; font-size: 11px; font-weight: 700; color: #94a3b8; margin: 14px 0 6px; text-transform: uppercase; letter-spacing: 0.04em; }
+    input {
+      width: 100%; padding: 11px 12px; border-radius: 9px;
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(2, 6, 23, 0.65); color: #f8fafc;
+      font-size: 15px; outline: none;
+    }
+    input:focus { border-color: #3b82f6; }
+    button {
+      width: 100%; margin-top: 14px; padding: 11px 14px; border: 0; border-radius: 9px;
+      background: linear-gradient(135deg, #2563eb, #3b82f6);
+      color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+    }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary {
+      background: rgba(148, 163, 184, 0.14);
+      color: #cbd5e1; margin-top: 8px; font-size: 12px;
+    }
+    .msg {
+      margin-top: 12px; padding: 9px 11px; border-radius: 8px;
+      font-size: 12px; line-height: 1.4; display: none;
+    }
+    .msg.err { display: block; background: rgba(239, 68, 68, 0.16); border: 1px solid rgba(239, 68, 68, 0.4); color: #fca5a5; }
+    .msg.ok { display: block; background: rgba(16, 185, 129, 0.15); border: 1px solid rgba(16, 185, 129, 0.4); color: #6ee7b7; }
+    .hidden { display: none; }
+    .foot { margin-top: 16px; font-size: 11px; color: #64748b; text-align: center; }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="brand">
+      <div class="brand-icon">🔒</div>
+      <div>
+        <h1>TradeAi Pro Access</h1>
+        <p class="sub">Authorized phone verification required</p>
+      </div>
+    </div>
+
+    <div id="stepPhone">
+      <label for="phoneInput">Authorized Mobile Number</label>
+      <input id="phoneInput" type="tel" placeholder="e.g. 919876543210" autocomplete="tel" />
+      <button id="sendOtpBtn" type="button">Send Verification OTP</button>
+    </div>
+
+    <div id="stepOtp" class="hidden">
+      <label for="otpInput">Enter 6-Digit OTP / Passcode</label>
+      <input id="otpInput" type="password" inputmode="numeric" maxlength="12" placeholder="••••••" autocomplete="one-time-code" />
+      <button id="verifyOtpBtn" type="button">Verify &amp; Open Terminal</button>
+      <button id="backBtn" type="button" class="secondary">← Change Phone Number</button>
+    </div>
+
+    <div id="authMsg" class="msg"></div>
+    <div class="foot">Protected by Phone OTP · Unauthorized access is blocked</div>
+  </div>
+
+  <script>
+    (function () {
+      var phoneInput = document.getElementById("phoneInput");
+      var otpInput = document.getElementById("otpInput");
+      var stepPhone = document.getElementById("stepPhone");
+      var stepOtp = document.getElementById("stepOtp");
+      var sendBtn = document.getElementById("sendOtpBtn");
+      var verifyBtn = document.getElementById("verifyOtpBtn");
+      var backBtn = document.getElementById("backBtn");
+      var msg = document.getElementById("authMsg");
+
+      function showMsg(text, ok) {
+        msg.textContent = text;
+        msg.className = "msg " + (ok ? "ok" : "err");
+      }
+
+      sendBtn.addEventListener("click", function () {
+        var phone = phoneInput.value.trim();
+        if (!phone) { showMsg("Enter your authorized phone number.", false); return; }
+        sendBtn.disabled = true;
+        fetch("/auth/send-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: phone })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          sendBtn.disabled = false;
+          if (res && res.ok) {
+            stepPhone.classList.add("hidden");
+            stepOtp.classList.remove("hidden");
+            otpInput.focus();
+            var ch = res.channel === "telegram" ? "Telegram" : (res.channel === "sms" ? "SMS" : "configured channel");
+            showMsg("OTP sent via " + ch + ". Valid for 5 minutes.", true);
+          } else {
+            showMsg((res && res.error) || "Failed to send OTP.", false);
+          }
+        }).catch(function () {
+          sendBtn.disabled = false;
+          showMsg("Network error. Please retry.", false);
+        });
+      });
+
+      function doVerify() {
+        var phone = phoneInput.value.trim();
+        var code = otpInput.value.trim();
+        if (!code) { showMsg("Enter the 6-digit OTP or passcode.", false); return; }
+        verifyBtn.disabled = true;
+        fetch("/auth/verify-otp", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ phone: phone, code: code })
+        }).then(function (r) { return r.json(); }).then(function (res) {
+          verifyBtn.disabled = false;
+          if (res && res.ok) {
+            showMsg("Verified! Redirecting…", true);
+            window.location.href = "/";
+          } else {
+            showMsg((res && res.error) || "Invalid code.", false);
+          }
+        }).catch(function () {
+          verifyBtn.disabled = false;
+          showMsg("Network error. Please retry.", false);
+        });
+      }
+
+      verifyBtn.addEventListener("click", doVerify);
+      otpInput.addEventListener("keydown", function (e) { if (e.key === "Enter") doVerify(); });
+      phoneInput.addEventListener("keydown", function (e) { if (e.key === "Enter") sendBtn.click(); });
+      backBtn.addEventListener("click", function () {
+        stepOtp.classList.add("hidden");
+        stepPhone.classList.remove("hidden");
+        msg.className = "msg";
+      });
+    })();
+  </script>
+</body>
+</html>
