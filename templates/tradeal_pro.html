@@ -1152,6 +1152,28 @@
     </div>
   </aside>
 
+  <!-- Fire-Alarm Market Regime Risk Auto-Popup -->
+  <div class="tp-modal hidden" id="tpRegimeAlarmPopup" role="alertdialog" aria-modal="true" aria-label="Market Risk Alarm">
+    <div class="tp-modal-box tp-alarm-box">
+      <div class="tp-alarm-head">
+        <div class="tp-alarm-title">
+          <span style="font-size:24px;">🚨</span>
+          <div>
+            <h3>MARKET RISK ALARM</h3>
+            <p id="tpAlarmSub">High Volatility / Range-Bound Condition Detected</p>
+          </div>
+        </div>
+        <button type="button" class="tp-alarm-btn" id="tpAlarmDismissBtn">✕ Dismiss</button>
+      </div>
+      <div class="tp-alarm-badges" id="tpAlarmBadges"></div>
+      <div class="tp-alarm-messages" id="tpAlarmMessages"></div>
+      <div class="tp-alarm-foot">
+        <span id="tpAlarmMetrics"></span>
+        <button type="button" class="tp-alarm-btn" id="tpAlarmAckBtn">Acknowledge Alert</button>
+      </div>
+    </div>
+  </div>
+
   <div class="tp-modal hidden" id="tpAlertsModal" role="dialog" aria-modal="true" aria-label="Alert thresholds">
     <div class="tp-modal-box">
       <header><h3>Alert configuration</h3><button class="tp-icon-btn" data-close-modal>✕</button></header>

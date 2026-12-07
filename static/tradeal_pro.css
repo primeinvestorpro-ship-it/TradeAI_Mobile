@@ -927,6 +927,20 @@ body.tp-sidebar-collapsed .tp-side-mode { flex: none; width: 100%; }
 .tp-mistake-tag.risk { background: rgba(239,68,68,.22); color: #F87171; }
 .tp-mistake-card span { font-size: 7.5px; color: #94A3B8; line-height: 1.35; }
 .tp-strategy-card.active { border-color: rgba(245,158,11,.6); background: rgba(245,158,11,.08); }
+.tp-alarm-box { max-width: 520px; border: 2px solid rgba(244,63,94,.75); background: #1a090e; color: #fff1f2; box-shadow: 0 0 32px rgba(244,63,94,.35); padding: 18px; display: flex; flex-direction: column; gap: 12px; }
+.tp-alarm-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tp-alarm-title { display: flex; align-items: center; gap: 10px; }
+.tp-alarm-title h3 { margin: 0; font-size: 15px; font-weight: 800; color: #ff4d6d; letter-spacing: .04em; }
+.tp-alarm-title p { margin: 2px 0 0; font-size: 11px; color: #fda4af; }
+.tp-alarm-badges { display: flex; gap: 6px; flex-wrap: wrap; }
+.tp-alarm-badge { padding: 3px 8px; border-radius: 999px; font-size: 9px; font-weight: 800; color: #fff; background: #ff1e42; }
+.tp-alarm-badge.chop { background: #e11d48; }
+.tp-alarm-badge.exp { background: #f59e0b; color: #111827; }
+.tp-alarm-messages { font-size: 12px; line-height: 1.55; padding: 10px 12px; border-radius: 10px; background: rgba(244,63,94,.14); border: 1px solid rgba(244,63,94,.4); }
+.tp-alarm-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.tp-alarm-foot span { font-size: 10.5px; color: #fda4af; font-weight: 700; }
+.tp-alarm-btn { border: 0; border-radius: 7px; padding: 6px 14px; font-size: 11px; font-weight: 800; color: #fff; background: #e11d48; cursor: pointer; }
+.tp-alarm-btn:hover { background: #be123c; }
 .tp-payoff-metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
 .tp-payoff-metrics div { padding: 4px 6px; border-radius: 5px; background: rgba(148,163,184,.045); }
 .tp-payoff-metrics span { display: block; color: #6C809B; font-size: 6.5px; }

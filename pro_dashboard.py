@@ -858,6 +858,46 @@ def _alerts_snapshot(ticker: str, thresholds: Dict[str, Any], force: bool = Fals
         ctx = None
 
     notifier = ctx.get("notifier") if ctx else None
+
+    regime = (chain_data or {}).get("market_regime") or {}
+    if regime.get("is_high_volatility") or regime.get("is_range_bound") or regime.get("is_expiry_day"):
+        r_flags = []
+        if regime.get("is_high_volatility"):
+            r_flags.append("HIGH VOLATILITY")
+        if regime.get("is_range_bound"):
+            r_flags.append("RANGE-BOUND / CHOPPY")
+        if regime.get("is_expiry_day"):
+            r_flags.append("EXPIRY DAY")
+        r_warnings = regime.get("warnings") or []
+        r_msg = " | ".join(r_warnings) if r_warnings else " / ".join(r_flags)
+        live_alerts.insert(0, {
+            "time": pa.ist_now().strftime("%H:%M:%S"),
+            "symbol": ticker_u,
+            "category": "Market Regime",
+            "metric": " · ".join(r_flags),
+            "current": f"Range {regime.get('day_range_pct', 0)}% · Eff {int(round((regime.get('efficiency_ratio') or 0) * 100))}%",
+            "tone": "negative",
+            "message": r_msg,
+            "status": "high",
+            "is_live": True,
+        })
+        if notifier is not None and (regime.get("is_high_volatility") or regime.get("is_range_bound")):
+            tg_regime_msg = (
+                f"🚨 *MARKET RISK ALARM ({ticker_u})*\n"
+                f"Regime: {' | '.join(r_flags)}\n"
+                + "\n".join(f"• {w}" for w in r_warnings)
+                + f"\nDay Range: {regime.get('day_range_pct', 0)}% · Trend Efficiency: {int(round((regime.get('efficiency_ratio') or 0) * 100))}%"
+            )
+            try:
+                notifier.enqueue(
+                    "pro_alert",
+                    tg_regime_msg,
+                    dedup_key=f"regime:{ticker_u}:{bool(regime.get('is_high_volatility'))}:{bool(regime.get('is_range_bound'))}:{bool(regime.get('is_expiry_day'))}",
+                    cooldown_sec=900.0,
+                )
+            except Exception:
+                pass
+
     if notifier is not None:
         for al in live_alerts:
             sym = al.get("symbol") or ticker_u

@@ -1001,6 +1001,11 @@
       syncBuilderWithChain(chain);
     }
 
+    // Trigger Market Risk Alarm popup on High Volatility or Range-Bound / Choppy regime.
+    if (chain.market_regime && (chain.market_regime.is_high_volatility || chain.market_regime.is_range_bound)) {
+      tpTriggerRegimeAlarm(chain.market_regime, chain.ticker || S.ticker);
+    }
+
     // Fetch an educational payoff once live premiums are available (updates miniPayoff too).
     var payoffSel = $("#payoffStrategy");
     if (payoffSel && payoffSel.value && (!S.payoff || S.payoff.ticker !== chain.ticker)) {
@@ -1937,6 +1942,55 @@
     }
   }
 
+  var _tpLastAckRegimeKey = "";
+  function tpPlayAlarmBeep() {
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      var ctx = new AudioCtx();
+      [0, 0.22, 0.44].forEach(function (offset) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "sawtooth";
+        osc.frequency.setValueAtTime(880, ctx.currentTime + offset);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime + offset);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + offset + 0.16);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + offset);
+        osc.stop(ctx.currentTime + offset + 0.17);
+      });
+    } catch (e) {}
+  }
+
+  function tpTriggerRegimeAlarm(regime, ticker) {
+    if (!regime || (!regime.is_high_volatility && !regime.is_range_bound)) return;
+    var key = ticker + "|" + !!regime.is_high_volatility + "|" + !!regime.is_range_bound + "|" + !!regime.is_expiry_day;
+    if (_tpLastAckRegimeKey === key) return;
+    var modal = $("#tpRegimeAlarmPopup");
+    if (!modal) return;
+    modal.dataset.alarmKey = key;
+    setText("tpAlarmSub", (ticker || "NIFTY") + " · Immediate Risk Warning");
+    var badges = [];
+    if (regime.is_high_volatility) badges.push('<span class="tp-alarm-badge">🌪️ HIGH VOLATILITY</span>');
+    if (regime.is_range_bound) badges.push('<span class="tp-alarm-badge chop">↔️ RANGE-BOUND / CHOPPY</span>');
+    if (regime.is_expiry_day) badges.push('<span class="tp-alarm-badge exp">⚡ EXPIRY DAY</span>');
+    var bEl = $("#tpAlarmBadges");
+    if (bEl) bEl.innerHTML = badges.join("");
+    var mEl = $("#tpAlarmMessages");
+    if (mEl) mEl.innerHTML = (regime.warnings || []).map(function (w) { return "<div>• " + esc(w) + "</div>"; }).join("");
+    setText("tpAlarmMetrics", "Day Range: " + (regime.day_range_pct || 0) + "% · Trend Efficiency: " + Math.round((regime.efficiency_ratio || 0) * 100) + "%");
+    modal.classList.remove("hidden");
+    tpPlayAlarmBeep();
+  }
+
+  function tpDismissRegimeAlarm() {
+    var modal = $("#tpRegimeAlarmPopup");
+    if (!modal) return;
+    _tpLastAckRegimeKey = modal.dataset.alarmKey || _tpLastAckRegimeKey;
+    modal.classList.add("hidden");
+  }
+
   function loadAlerts(force) {
     return guard("alerts", api("/api/pro/alerts?ticker=" + encodeURIComponent(S.ticker) + (force ? "&force=1" : ""))).then(function (res) {
       if (res && res.ok) renderAlerts(res);
@@ -2300,6 +2354,9 @@
         if (S.alerts.length) renderAlerts(S.alertsData || { ok: true, alerts: S.alerts, as_of: null });
       });
     });
+    var alarmDis = $("#tpAlarmDismissBtn"), alarmAck = $("#tpAlarmAckBtn");
+    if (alarmDis) alarmDis.addEventListener("click", tpDismissRegimeAlarm);
+    if (alarmAck) alarmAck.addEventListener("click", tpDismissRegimeAlarm);
     $("#alertsRefresh").addEventListener("click", function () { loadAlerts(true); });
     $("#alertsConfigBtn").addEventListener("click", function () {
       applySettingsToControls();
