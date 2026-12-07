@@ -1760,6 +1760,10 @@ def option_manual_order():
     expiry          = incoming.get("expiry", "")
     transaction_type = (incoming.get("transaction_type") or "BUY").strip().upper()
     quantity        = int(incoming.get("quantity") or incoming.get("lots", 1))
+    product         = (incoming.get("product") or "MIS").strip().upper()
+    if product not in ("MIS", "NRML", "CNC"):
+        product = "MIS"
+    req_exch        = (incoming.get("exchange") or "").strip().upper()
 
     # Validate
     if transaction_type not in ("BUY", "SELL"):
@@ -1782,6 +1786,8 @@ def option_manual_order():
     deriv_exch, _ = futures_engine.resolve_exchanges(ticker or tradingsymbol)
     if tradingsymbol.startswith("SENSEX") or tradingsymbol.startswith("BANKEX"):
         deriv_exch = "BFO"
+    if req_exch in ("NFO", "BFO", "NSE", "BSE"):
+        deriv_exch = req_exch
 
     def _exec_one_manual(aid, client, g, label):
         try:
@@ -1796,7 +1802,7 @@ def option_manual_order():
                 exchange=deriv_exch,
                 transaction_type=transaction_type,
                 quantity=quantity,
-                product="MIS",
+                product=product,
             )
             is_dry = bool(res.get("dry_run", False))
             order_id = res.get("order_id", "DRY_RUN_ORDER")
@@ -1807,7 +1813,7 @@ def option_manual_order():
                         exchange=deriv_exch,
                         transaction_type=transaction_type,
                         quantity=quantity,
-                        product="MIS",
+                        product=product,
                         dry_run=is_dry,
                     )
                 except Exception as ge:

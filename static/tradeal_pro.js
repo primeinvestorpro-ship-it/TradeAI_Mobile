@@ -2991,7 +2991,7 @@
     if (tbody) {
       var combinedRows = _tpGdLastPositions.concat(closedPositions);
       if (!combinedRows.length) {
-        tbody.innerHTML = '<tr><td colspan="8" class="muted-cell">No Kite positions today.</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="muted-cell">No Kite positions today.</td></tr>';
       } else {
         tbody.innerHTML = combinedRows.map(function (p) {
           var pMtm = Number(p.pnl != null ? p.pnl : (p.mtm || 0));
@@ -3000,19 +3000,29 @@
           var qtyDisp = isClosed ? (p.traded_qty || 0) : Math.abs(Number(p.quantity || 0));
           var accId = p.account_id || (_tpGdAccountId === "all" ? "primary" : _tpGdAccountId);
           var sideCol = isClosed ? "#94a3b8" : (side === "LONG" ? "#10b981" : "#f43f5e");
-          var ltpVal = isClosed && p.exit_price != null ? p.exit_price : (p.last_price || 0);
-          var actionHtml = isClosed
-            ? '<span class="muted-cell" style="font-size:10px;">CLOSED</span>'
-            : '<button type="button" class="tp-mini-login-btn" onclick="tpGuardianExitPos(\'' + esc(p.key || "") + '\',\'' + esc(p.tradingsymbol || "") + '\',\'' + esc(accId) + '\')">Exit</button>';
+          var liveLtp = p.last_price != null ? p.last_price : (p.exit_price || 0);
+          var exitHtml = isClosed && p.exit_price != null ? ("₹" + fmtNum(p.exit_price, 2)) : "—";
+          var reTx = isClosed
+            ? ((p.prev_side || "LONG").toUpperCase() === "SHORT" ? "SELL" : "BUY")
+            : (side === "SHORT" ? "SELL" : "BUY");
+          var defQty = Math.max(1, Number(qtyDisp || 1));
+          var exch = p.exchange || "NFO";
+          var prod = p.product || "MIS";
+          var tsym = p.tradingsymbol || p.symbol || "";
+          var addBtn = '<button type="button" class="tp-mini-login-btn" style="background:rgba(16,185,129,0.16);color:#34d399;border-color:rgba(16,185,129,0.4);" onclick="tpGuardianAddPos(\'' + esc(tsym) + '\',\'' + esc(exch) + '\',\'' + esc(reTx) + '\',' + defQty + ',\'' + esc(accId) + '\',\'' + esc(prod) + '\')">' + (isClosed ? "↻ Buy Again" : "+ Add") + "</button>";
+          var exitBtn = isClosed
+            ? ""
+            : ' <button type="button" class="tp-mini-login-btn" onclick="tpGuardianExitPos(\'' + esc(p.key || "") + '\',\'' + esc(tsym) + '\',\'' + esc(accId) + '\')">Exit</button>';
           return "<tr>" +
-            "<td><strong>" + esc(p.tradingsymbol || p.symbol || "—") + "</strong></td>" +
+            "<td><strong>" + esc(tsym || "—") + "</strong></td>" +
             "<td>" + esc(p.account_label || accId) + "</td>" +
             '<td><span style="color:' + sideCol + ';font-weight:700;">' + side + "</span></td>" +
             "<td>" + fmtNum(qtyDisp, 0) + "</td>" +
             "<td>₹" + fmtNum(p.average_price || 0, 2) + "</td>" +
-            "<td>₹" + fmtNum(ltpVal, 2) + "</td>" +
+            "<td>₹" + fmtNum(liveLtp, 2) + "</td>" +
+            "<td>" + exitHtml + "</td>" +
             '<td style="color:' + (pMtm >= 0 ? "#10b981" : "#ef4444") + ';font-weight:700;">' + (pMtm >= 0 ? "+" : "") + "₹" + fmtNum(pMtm, 2) + "</td>" +
-            "<td>" + actionHtml + "</td>" +
+            '<td style="white-space:nowrap;">' + addBtn + exitBtn + "</td>" +
             "</tr>";
         }).join("");
       }
@@ -3078,6 +3088,37 @@
       setText("tpGdStatusBadge", "✓ ARMED & SAVED");
       tpLoadGuardianStatus();
     }).catch(function () { window._tpGdDirty = false; });
+  };
+
+  window.tpGuardianAddPos = function (tsym, exch, txType, defaultQty, accId, prod) {
+    if (!tsym) return;
+    var sideLabel = (txType || "BUY").toUpperCase();
+    var qtyStr = prompt(sideLabel + " " + tsym + " (" + (accId || "primary") + " · " + (prod || "MIS") + ")\nEnter quantity to place at MARKET:", String(defaultQty || 1));
+    if (qtyStr === null) return;
+    var qty = parseInt(qtyStr, 10);
+    if (!qty || qty < 1) { toast("Enter a valid quantity >= 1.", "error"); return; }
+    var optType = /PE$/i.test(tsym) ? "PE" : "CE";
+    fetch("/api/option/manual_order", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        tradingsymbol: tsym,
+        ticker: tsym,
+        exchange: exch || "NFO",
+        option_type: optType,
+        transaction_type: sideLabel,
+        quantity: qty,
+        product: prod || "MIS",
+        account_id: accId || "primary"
+      })
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res && res.ok) {
+        toast(sideLabel + " " + qty + " × " + tsym + " order placed.", "success");
+        tpLoadGuardianStatus();
+      } else {
+        toast("Order failed: " + ((res && res.error) || "Unknown error"), "error");
+      }
+    }).catch(function (err) { toast("Order error: " + String(err), "error"); });
   };
 
   window.tpGuardianExitPos = function (key, tsym, accId) {
