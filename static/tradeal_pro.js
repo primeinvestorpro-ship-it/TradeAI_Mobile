@@ -45,7 +45,9 @@
     lastChainAt: null,
     expandStrike: null,
     autoCenter: true,
-    accountFilter: "all"
+    accountFilter: "all",
+    focusStrike: null,
+    focusOption: null
   };
 
   var COLUMNS = {
@@ -613,17 +615,30 @@
 
     // Greeks
     var g = pro.greeks || {};
+    var rows = chain.rows || [];
+    var focusRow = null;
+    if (S.focusOption && S.focusStrike !== null) {
+      focusRow = rows.filter(function (r) { return num(r.strike) === num(S.focusStrike); })[0] || null;
+    }
+    var focusSide = (S.focusOption && S.focusOption.instrument_type === "PE") ? "pe" : "ce";
+    var kpiG = (focusRow && focusRow[focusSide]) ? focusRow[focusSide] : g;
     setText("greekDelta", fmtGreek(g.delta, 3));
     setText("greekGamma", fmtGreek(g.gamma, 5));
     setText("greekTheta", fmtGreek(g.theta, 2));
     setText("greekVega", fmtGreek(g.vega, 2));
     setText("greekRho", fmtGreek(g.rho, 3));
-    setText("greekDeltaBig", fmtGreek(g.delta, 3));
-    setText("greekGammaBig", fmtGreek(g.gamma, 5));
-    setText("greekThetaBig", fmtGreek(g.theta, 2));
-    setText("greekVegaBig", fmtGreek(g.vega, 2));
-    setText("greekRhoBig", fmtGreek(g.rho, 3));
-    setText("greeksStatus", g.atm_strike === null || g.atm_strike === undefined ? "N/A" : "ATM " + fmtNum(g.atm_strike, 0));
+    setText("greekDeltaBig", fmtGreek(kpiG.delta, 3));
+    setText("greekGammaBig", fmtGreek(kpiG.gamma, 5));
+    setText("greekThetaBig", fmtGreek(kpiG.theta, 2));
+    setText("greekVegaBig", fmtGreek(kpiG.vega, 2));
+    setText("greekRhoBig", fmtGreek(kpiG.rho, 3));
+    if (S.focusOption && S.focusStrike !== null) {
+      setText("greeksStatus", S.focusOption.tradingsymbol || (S.ticker + " " + fmtNum(S.focusStrike, 0) + " " + (S.focusOption.instrument_type || "")));
+      setText("greeksSub", "Selected strike ±5 · " + (chain.nearest_expiry || "nearest expiry"));
+    } else {
+      setText("greeksStatus", g.atm_strike === null || g.atm_strike === undefined ? "N/A" : S.ticker + " · ATM " + fmtNum(g.atm_strike, 0));
+      setText("greeksSub", "ATM ±5 strikes · " + (chain.nearest_expiry || "nearest expiry"));
+    }
 
     // IV analytics panel
     setText("ivBig", iv === null ? "N/A" : iv.toFixed(2) + "%");
@@ -669,7 +684,7 @@
     renderBuildup(pro.oi_buildup || []);
 
     // Greeks table
-    renderGreeksTable(chain.rows || []);
+    renderGreeksTable(chain.rows || [], chain);
 
     // Chain footer
     setText("chainSubtitle", chain.ticker + " · expiry " + (chain.nearest_expiry || "N/A") + " · " + (chain.rows || []).length + " strikes");
@@ -729,18 +744,61 @@
     }).join("");
   }
 
-  function renderGreeksTable(rows) {
+  function renderGreeksTable(rows, chain) {
     var tbody = $("#greeksTableBody");
     if (!tbody) return;
     if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="7" class="muted-cell">Load an option chain to populate Greeks.</td></tr>';
+      tbody.innerHTML = '<tr><td colspan="17" class="muted-cell">Load an option chain to populate Greeks.</td></tr>';
       return;
     }
-    tbody.innerHTML = rows.map(function (r) {
+    var atm = num(chain && chain.atm_strike);
+    var targetStrike = S.focusStrike !== null ? num(S.focusStrike) : atm;
+    var centerIdx = -1;
+    if (targetStrike !== null) {
+      var bestDiff = Infinity;
+      rows.forEach(function (r, idx) {
+        var d = Math.abs((num(r.strike) || 0) - targetStrike);
+        if (d < bestDiff) { bestDiff = d; centerIdx = idx; }
+      });
+    }
+    if (centerIdx === -1) centerIdx = Math.floor(rows.length / 2);
+    var start = Math.max(0, centerIdx - 5);
+    var end = Math.min(rows.length, centerIdx + 6);
+    var sliced = rows.slice(start, end);
+    var focusType = S.focusOption && S.focusOption.instrument_type;
+
+    tbody.innerHTML = sliced.map(function (r) {
       var ce = r.ce || {}, pe = r.pe || {};
-      return "<tr><td>" + fmtNum(r.strike, 0) + "</td>" +
-        "<td>" + fmtGreek(ce.delta, 3) + "</td><td>" + fmtGreek(ce.gamma, 5) + "</td><td>" + fmtGreek(ce.theta, 2) + "</td>" +
-        "<td>" + fmtGreek(pe.delta, 3) + "</td><td>" + fmtGreek(pe.gamma, 5) + "</td><td>" + fmtGreek(pe.theta, 2) + "</td></tr>";
+      var sVal = num(r.strike);
+      var isAtm = atm !== null && sVal === atm;
+      var isFocus = S.focusStrike !== null && sVal === num(S.focusStrike);
+      var rowCls = isFocus ? "tp-focus-row" : (isAtm ? "tp-atm-row" : "");
+      var ceCls = (isFocus && focusType === "CE") ? "tp-focus-cell" : "";
+      var peCls = (isFocus && focusType === "PE") ? "tp-focus-cell" : "";
+      var badge = isFocus
+        ? '<span class="tp-greeks-badge focus">' + esc(focusType || "SEL") + "</span>"
+        : (isAtm ? '<span class="tp-greeks-badge">ATM</span>' : "");
+      var ceIv = num(ce.iv) === null ? "N/A" : num(ce.iv).toFixed(2) + "%";
+      var peIv = num(pe.iv) === null ? "N/A" : num(pe.iv).toFixed(2) + "%";
+      return '<tr class="' + rowCls + '">' +
+        "<td>" + compact(ce.oi) + "</td>" +
+        "<td>" + ceIv + "</td>" +
+        '<td class="' + ceCls + '">' + fmtPrice(ce.ltp) + "</td>" +
+        '<td class="' + ceCls + '">' + fmtGreek(ce.delta, 3) + "</td>" +
+        '<td class="' + ceCls + '">' + fmtGreek(ce.gamma, 5) + "</td>" +
+        '<td class="' + ceCls + '">' + fmtGreek(ce.theta, 2) + "</td>" +
+        '<td class="' + ceCls + '">' + fmtGreek(ce.vega, 2) + "</td>" +
+        '<td class="' + ceCls + '">' + fmtGreek(ce.rho, 3) + "</td>" +
+        '<td class="tp-td-strike">' + fmtNum(r.strike, 0) + badge + "</td>" +
+        '<td class="' + peCls + '">' + fmtGreek(pe.delta, 3) + "</td>" +
+        '<td class="' + peCls + '">' + fmtGreek(pe.gamma, 5) + "</td>" +
+        '<td class="' + peCls + '">' + fmtGreek(pe.theta, 2) + "</td>" +
+        '<td class="' + peCls + '">' + fmtGreek(pe.vega, 2) + "</td>" +
+        '<td class="' + peCls + '">' + fmtGreek(pe.rho, 3) + "</td>" +
+        '<td class="' + peCls + '">' + fmtPrice(pe.ltp) + "</td>" +
+        "<td>" + peIv + "</td>" +
+        "<td>" + compact(pe.oi) + "</td>" +
+        "</tr>";
     }).join("");
   }
 
@@ -977,8 +1035,9 @@
 
   function loadChain(force, opts) {
     opts = opts || {};
+    var strikesN = S.focusStrike !== null ? Math.max(S.strikes, 25) : S.strikes;
     var url = "/api/pro/chain?ticker=" + encodeURIComponent(S.ticker) +
-      "&strikes_n=" + encodeURIComponent(S.strikes) +
+      "&strikes_n=" + encodeURIComponent(strikesN) +
       (S.expiry ? "&expiry=" + encodeURIComponent(S.expiry) : "") +
       (force ? "&force=1" : "");
     return guard("chain", api(url, { timeout: 30000 })).then(function (res) {
@@ -988,6 +1047,10 @@
         S.autoCenter = false;
         stampSync();
         setBanner("Analytics are educational. Data source: " + (res.pro && res.pro.source || "Kite Connect") + ". Values labelled N/A are unavailable — never fabricated.");
+        if (opts.scrollToGreeks) {
+          var gEl = document.getElementById("greeks-analytics");
+          if (gEl) gEl.scrollIntoView({ behavior: "smooth", block: "start" });
+        }
       } else {
         renderChain(res);
       }
@@ -1464,25 +1527,47 @@
           return;
         }
         results.innerHTML = res.contracts.slice(0, 10).map(function (c, i) {
-          return '<button class="tp-search-result" data-index="' + i + '" data-symbol="' + esc(c.tradingsymbol || "") + '" data-name="' + esc(c.name || "") + '">' +
-            "<span>" + esc(c.tradingsymbol || "") + "</span><small>" + esc(c.exchange || "") + " · " + esc(c.instrument_type || "") + "</small></button>";
+          var meta = [c.exchange || "", c.instrument_type || "", c.expiry || ""].filter(Boolean).join(" · ");
+          return '<button class="tp-search-result" data-index="' + i +
+            '" data-symbol="' + esc(c.tradingsymbol || "") +
+            '" data-name="' + esc(c.name || "") +
+            '" data-exchange="' + esc(c.exchange || "") +
+            '" data-type="' + esc(c.instrument_type || "") +
+            '" data-strike="' + esc(c.strike || "") +
+            '" data-expiry="' + esc(c.expiry || "") + '">' +
+            "<span>" + esc(c.tradingsymbol || "") + "</span><small>" + esc(meta) + "</small></button>";
         }).join("");
         results.classList.remove("hidden");
         $$(".tp-search-result", results).forEach(function (btn) {
           btn.onclick = function () {
-            var sym = btn.getAttribute("data-symbol") || "";
-            var name = btn.getAttribute("data-name") || "";
-            var underlying = name.toUpperCase();
-            var candidate = ["NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX"].filter(function (x) {
-              return underlying === x || underlying.indexOf(x) !== -1 || sym.indexOf(x) !== -1;
-            })[0];
+            var sym = (btn.getAttribute("data-symbol") || "").trim().toUpperCase();
+            var name = (btn.getAttribute("data-name") || "").trim().toUpperCase();
+            var exch = (btn.getAttribute("data-exchange") || "").trim().toUpperCase();
+            var itype = (btn.getAttribute("data-type") || "").trim().toUpperCase();
+            var strike = num(btn.getAttribute("data-strike"));
+            var expiry = (btn.getAttribute("data-expiry") || "").trim();
+            var isDeriv = (itype === "CE" || itype === "PE" || itype === "FUT");
+            var underlying = isDeriv ? (name || sym) : sym;
+            if (underlying === "NIFTY 50") underlying = "NIFTY";
+            else if (underlying === "NIFTY BANK") underlying = "BANKNIFTY";
+            else if (underlying === "NIFTY FIN SERVICE") underlying = "FINNIFTY";
+            else if (underlying === "NIFTY MID SELECT") underlying = "MIDCPNIFTY";
+
             close();
             input.value = "";
-            if (candidate) {
-              setTicker(candidate);
-              toast("Loaded " + candidate + " analytics.", "success");
+            if (!underlying) return;
+
+            if ((itype === "CE" || itype === "PE") && strike !== null && strike > 0) {
+              setTicker(underlying, {
+                expiry: expiry,
+                focusStrike: strike,
+                focusOption: { tradingsymbol: sym, strike: strike, instrument_type: itype, expiry: expiry, exchange: exch },
+                scrollToGreeks: true
+              });
+              toast("Loaded " + sym + " in Greeks Analytics (±5 strikes).", "success");
             } else {
-              toast("Instrument " + sym + " found. Option analytics are configured for index underlyings; open the Live Desk for stock execution.", "info");
+              setTicker(underlying, { expiry: expiry, scrollToGreeks: true });
+              toast("Loaded " + underlying + " analytics (±5 strikes).", "success");
             }
           };
         });
@@ -1738,10 +1823,13 @@
     });
   }
 
-  function setTicker(ticker) {
+  function setTicker(ticker, opts) {
     if (!ticker) return;
+    opts = opts || {};
     S.ticker = String(ticker).toUpperCase();
-    S.expiry = "";
+    S.expiry = opts.expiry || "";
+    S.focusStrike = (opts.focusStrike !== undefined && opts.focusStrike !== null) ? num(opts.focusStrike) : null;
+    S.focusOption = opts.focusOption || null;
     S.autoCenter = true;
     var sel = $("#chainTicker");
     if (sel) {
@@ -1755,7 +1843,7 @@
       sel.value = S.ticker;
     }
     setText("chartTicker", S.ticker);
-    loadChain(true, { center: true });
+    loadChain(true, { center: true, scrollToGreeks: !!opts.scrollToGreeks });
     loadChart(true);
     loadAlerts();
   }

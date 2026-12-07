@@ -765,7 +765,7 @@
       <section class="tp-deep-grid">
         <article class="tp-card tp-greeks-analytics" id="greeks-analytics">
           <header class="tp-card-head">
-            <div class="tp-card-title"><span class="tp-title-icon tp-title-purple">Σ</span><div><h2>Greeks Analytics</h2><p>ATM exposure &amp; strike distribution</p></div></div>
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-purple">Σ</span><div><h2>Greeks Analytics</h2><p id="greeksSub">ATM ±5 strikes · full Greeks &amp; market details</p></div></div>
             <span class="tp-live-mini" id="greeksStatus">—</span>
           </header>
           <div class="tp-greek-cards">
@@ -775,10 +775,34 @@
             <div><span>Vega</span><strong id="greekVegaBig">—</strong><small>Per 1% IV</small></div>
             <div><span>Rho</span><strong id="greekRhoBig">—</strong><small>Per 1% rate</small></div>
           </div>
-          <div class="tp-table-wrap">
-            <table class="tp-mini-table">
-              <thead><tr><th>Strike</th><th>CE Δ</th><th>CE Γ</th><th>CE Θ</th><th>PE Δ</th><th>PE Γ</th><th>PE Θ</th></tr></thead>
-              <tbody id="greeksTableBody"><tr><td colspan="7" class="muted-cell">Load an option chain to populate Greeks.</td></tr></tbody>
+          <div class="tp-table-wrap tp-greeks-table-wrap">
+            <table class="tp-mini-table tp-greeks-table">
+              <thead>
+                <tr>
+                  <th class="tp-th-calls" colspan="8">CALLS (CE)</th>
+                  <th class="tp-th-strike" rowspan="2">Strike</th>
+                  <th class="tp-th-puts" colspan="8">PUTS (PE)</th>
+                </tr>
+                <tr>
+                  <th class="tp-th-calls">OI</th>
+                  <th class="tp-th-calls">IV%</th>
+                  <th class="tp-th-calls">LTP</th>
+                  <th class="tp-th-calls">Δ</th>
+                  <th class="tp-th-calls">Γ</th>
+                  <th class="tp-th-calls">Θ</th>
+                  <th class="tp-th-calls">V</th>
+                  <th class="tp-th-calls">ρ</th>
+                  <th class="tp-th-puts">Δ</th>
+                  <th class="tp-th-puts">Γ</th>
+                  <th class="tp-th-puts">Θ</th>
+                  <th class="tp-th-puts">V</th>
+                  <th class="tp-th-puts">ρ</th>
+                  <th class="tp-th-puts">LTP</th>
+                  <th class="tp-th-puts">IV%</th>
+                  <th class="tp-th-puts">OI</th>
+                </tr>
+              </thead>
+              <tbody id="greeksTableBody"><tr><td colspan="17" class="muted-cell">Load an option chain to populate Greeks.</td></tr></tbody>
             </table>
           </div>
         </article>
