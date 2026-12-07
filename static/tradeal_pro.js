@@ -47,7 +47,17 @@
     autoCenter: true,
     accountFilter: "all",
     focusStrike: null,
-    focusOption: null
+    focusOption: null,
+    builder: {
+      view: "all",
+      strategy: "short_strangle",
+      ticker: "",
+      legs: [],
+      multiplier: 1,
+      target: null,
+      dayOffset: 0,
+      ivShift: 0
+    }
   };
 
   var COLUMNS = {
@@ -986,7 +996,12 @@
       if (expRow && row) toggleExpand(expRow, row, colspan, true);
     }
 
-    // Fetch an educational payoff once live premiums are available.
+    // Sync Quantsapp-style Strategy Architect with live option chain.
+    if (typeof syncBuilderWithChain === "function") {
+      syncBuilderWithChain(chain);
+    }
+
+    // Fetch an educational payoff once live premiums are available (updates miniPayoff too).
     var payoffSel = $("#payoffStrategy");
     if (payoffSel && payoffSel.value && (!S.payoff || S.payoff.ticker !== chain.ticker)) {
       loadPayoff(payoffSel.value, false);
@@ -1186,27 +1201,476 @@
     return label || "N/A";
   }
 
+  /* ------------------------------------------------------------------ */
+  /* Quantsapp-style Strategy Architect (Black-76, POP, 4 Mistakes)      */
+  /* ------------------------------------------------------------------ */
+  var STRAT_META = {
+    bull_call_spread: { label: "Bull Call Spread", view: "bullish", icon: "↗", desc: "Buy ATM CE + Sell OTM CE. Defined-risk bullish debit spread; caps upside in exchange for lower cost and reduced Theta drag." },
+    bull_put_spread: { label: "Bull Put Spread", view: "bullish", icon: "↗", desc: "Sell ATM/near-ATM PE + Buy lower OTM PE. Defined-risk bullish credit spread; profits from upward drift, Theta decay, and IV crush." },
+    bear_put_spread: { label: "Bear Put Spread", view: "bearish", icon: "↘", desc: "Buy ATM PE + Sell lower OTM PE. Defined-risk bearish debit spread; lowers breakeven vs naked Put buying." },
+    bear_call_spread: { label: "Bear Call Spread", view: "bearish", icon: "↘", desc: "Sell ATM/near-ATM CE + Buy higher OTM CE. Defined-risk bearish credit spread; benefits when spot stays below short strike." },
+    short_strangle: { label: "Short Strangle", view: "neutral", icon: "⚖", desc: "Sell OTM CE + Sell OTM PE. High-POP range-bound credit setup; profits if spot stays between breakevens, but carries undefined tail risk." },
+    short_straddle: { label: "Short Straddle", view: "neutral", icon: "◎", desc: "Sell ATM CE + Sell ATM PE. Maximum Theta decay at ATM; best when IV is elevated and spot stays pinned near ATM." },
+    iron_condor: { label: "Iron Condor", view: "neutral", icon: "▣", desc: "Short Strangle hedged with outer OTM CE & PE wings. Defined-risk neutral credit strategy that prevents unlimited tail loss." },
+    iron_butterfly: { label: "Iron Butterfly", view: "neutral", icon: "❖", desc: "Sell ATM Straddle + Buy OTM CE & PE wings. High reward-to-risk defined-risk setup for tight range / expiry pinning." },
+    long_straddle: { label: "Long Straddle", view: "volatile", icon: "⚡", desc: "Buy ATM CE + Buy ATM PE. Profits from a sharp breakout in either direction; requires volatility expansion to beat Theta decay." },
+    long_strangle: { label: "Long Strangle", view: "volatile", icon: "⚡", desc: "Buy OTM CE + Buy OTM PE. Lower-cost volatility breakout setup; needs a larger move past outer breakevens." }
+  };
+
+  function normPdf(x) {
+    return Math.exp(-0.5 * x * x) / Math.sqrt(2 * Math.PI);
+  }
+
+  function normCdf(x) {
+    var t = 1 / (1 + 0.2316419 * Math.abs(x));
+    var d = 0.3989422804 * Math.exp(-x * x / 2);
+    var p = d * t * (0.31938153 + t * (-0.356563782 + t * (1.781477937 + t * (-1.821255978 + t * 1.330274429))));
+    return x >= 0 ? 1 - p : p;
+  }
+
+  function b76(F, K, T, sigma, type) {
+    if (T <= 1e-6 || sigma <= 1e-6 || F <= 0 || K <= 0) {
+      var intr = type === "CE" ? Math.max(F - K, 0) : Math.max(K - F, 0);
+      var d = type === "CE" ? (F > K ? 1 : 0) : (F < K ? -1 : 0);
+      return { price: intr, delta: d, gamma: 0, theta: 0, vega: 0, rho: 0 };
+    }
+    var sqT = Math.sqrt(T);
+    var d1 = (Math.log(F / K) + 0.5 * sigma * sigma * T) / (sigma * sqT);
+    var d2 = d1 - sigma * sqT;
+    var nd1 = normCdf(d1), nd2 = normCdf(d2), pdf = normPdf(d1);
+    var price = type === "CE" ? (F * nd1 - K * nd2) : (K * (1 - nd2) - F * (1 - nd1));
+    var delta = type === "CE" ? nd1 : nd1 - 1;
+    var gamma = pdf / (F * sigma * sqT);
+    var theta = -(F * pdf * sigma) / (2 * sqT * 365);
+    var vega = (F * pdf * sqT) / 100;
+    var rho = type === "CE" ? (K * T * nd2) / 100 : -(K * T * (1 - nd2)) / 100;
+    return { price: price, delta: delta, gamma: gamma, theta: theta, vega: vega, rho: rho };
+  }
+
+  function findChainRow(strike) {
+    var rows = (S.chain && S.chain.rows) || [];
+    var target = num(strike);
+    var best = null, bestDiff = Infinity;
+    rows.forEach(function (r) {
+      var d = Math.abs((num(r.strike) || 0) - (target || 0));
+      if (d < bestDiff) { bestDiff = d; best = r; }
+    });
+    return best;
+  }
+
+  function makeLeg(side, strike, type, lots) {
+    var row = findChainRow(strike);
+    var legData = row ? (type === "CE" ? row.ce : row.pe) : {};
+    var cmp = num(legData && legData.ltp) || 0;
+    return {
+      side: side,
+      strike: row ? num(row.strike) : num(strike),
+      type: type,
+      lots: lots || 1,
+      entry: cmp,
+      cmp: cmp,
+      iv: num(legData && legData.iv),
+      oi: num(legData && legData.oi) || 0,
+      bid: num(legData && legData.bid),
+      ask: num(legData && legData.ask),
+      delta: num(legData && legData.delta) || 0,
+      gamma: num(legData && legData.gamma) || 0,
+      theta: num(legData && legData.theta) || 0,
+      vega: num(legData && legData.vega) || 0,
+      rho: num(legData && legData.rho) || 0
+    };
+  }
+
+  function buildTemplateLegs(key) {
+    var chain = S.chain;
+    if (!chain || !chain.ok) return [];
+    var atm = num(chain.atm_strike) || num(chain.spot_price) || 0;
+    var step = num(chain.strike_interval) || 50;
+    switch (key) {
+      case "bull_call_spread":
+        return [makeLeg("BUY", atm, "CE", 1), makeLeg("SELL", atm + 2 * step, "CE", 1)];
+      case "bull_put_spread":
+        return [makeLeg("SELL", atm, "PE", 1), makeLeg("BUY", atm - 2 * step, "PE", 1)];
+      case "bear_put_spread":
+        return [makeLeg("BUY", atm, "PE", 1), makeLeg("SELL", atm - 2 * step, "PE", 1)];
+      case "bear_call_spread":
+        return [makeLeg("SELL", atm, "CE", 1), makeLeg("BUY", atm + 2 * step, "CE", 1)];
+      case "short_straddle":
+        return [makeLeg("SELL", atm, "CE", 1), makeLeg("SELL", atm, "PE", 1)];
+      case "iron_condor":
+        return [
+          makeLeg("BUY", atm - 4 * step, "PE", 1),
+          makeLeg("SELL", atm - 2 * step, "PE", 1),
+          makeLeg("SELL", atm + 2 * step, "CE", 1),
+          makeLeg("BUY", atm + 4 * step, "CE", 1)
+        ];
+      case "iron_butterfly":
+        return [
+          makeLeg("BUY", atm - 2 * step, "PE", 1),
+          makeLeg("SELL", atm, "PE", 1),
+          makeLeg("SELL", atm, "CE", 1),
+          makeLeg("BUY", atm + 2 * step, "CE", 1)
+        ];
+      case "long_straddle":
+        return [makeLeg("BUY", atm, "CE", 1), makeLeg("BUY", atm, "PE", 1)];
+      case "long_strangle":
+        return [makeLeg("BUY", atm + 2 * step, "CE", 1), makeLeg("BUY", atm - 2 * step, "PE", 1)];
+      case "short_strangle":
+      default:
+        return [makeLeg("SELL", atm + 2 * step, "CE", 1), makeLeg("SELL", atm - 2 * step, "PE", 1)];
+    }
+  }
+
+  function syncBuilderWithChain(chain) {
+    if (!chain || !chain.ok) return;
+    var b = S.builder;
+    var tickerChanged = b.ticker !== chain.ticker;
+    b.ticker = chain.ticker;
+    var dte = Math.max(1, num(chain.dte_days) !== null ? num(chain.dte_days) : 5);
+    var slider = $("#stDaySlider");
+    if (slider) {
+      slider.max = String(dte);
+      if (b.dayOffset > dte) b.dayOffset = 0;
+      slider.value = String(b.dayOffset);
+    }
+    if (tickerChanged || !b.legs.length) {
+      b.legs = buildTemplateLegs(b.strategy);
+      b.target = num(chain.spot_price);
+      var tInp = $("#stTargetInput");
+      if (tInp && b.target !== null) tInp.value = Math.round(b.target);
+    } else {
+      b.legs.forEach(function (leg) {
+        var fresh = makeLeg(leg.side, leg.strike, leg.type, leg.lots);
+        leg.cmp = fresh.cmp;
+        leg.iv = fresh.iv;
+        leg.oi = fresh.oi;
+        leg.bid = fresh.bid;
+        leg.ask = fresh.ask;
+        leg.delta = fresh.delta;
+        leg.gamma = fresh.gamma;
+        leg.theta = fresh.theta;
+        leg.vega = fresh.vega;
+        leg.rho = fresh.rho;
+      });
+    }
+    recalcBuilder();
+  }
+
+  function findBreakevens(pts) {
+    var bes = [];
+    for (var i = 1; i < pts.length; i++) {
+      var y1 = pts[i - 1].pnl, y2 = pts[i].pnl;
+      if ((y1 <= 0 && y2 > 0) || (y1 >= 0 && y2 < 0) || y1 === 0) {
+        var frac = y2 === y1 ? 0 : (0 - y1) / (y2 - y1);
+        var x = pts[i - 1].price + frac * (pts[i].price - pts[i - 1].price);
+        if (!bes.length || Math.abs(bes[bes.length - 1] - x) > 1) bes.push(x);
+      }
+    }
+    return bes;
+  }
+
+  function calcPopPct(pts, spot, atmIvPct, T) {
+    if (!pts.length || !spot || spot <= 0 || T <= 1e-6 || !atmIvPct || atmIvPct <= 0) {
+      var pos = pts.filter(function (p) { return p.pnl > 0; }).length;
+      return pts.length ? (pos / pts.length) * 100 : null;
+    }
+    var sigma = atmIvPct / 100;
+    var sqT = Math.sqrt(T);
+    var prob = 0;
+    for (var i = 1; i < pts.length; i++) {
+      var midPnl = (pts[i - 1].pnl + pts[i].pnl) / 2;
+      if (midPnl <= 0) continue;
+      var p1 = Math.max(1e-6, pts[i - 1].price), p2 = Math.max(1e-6, pts[i].price);
+      var z1 = (Math.log(p1 / spot) + 0.5 * sigma * sigma * T) / (sigma * sqT);
+      var z2 = (Math.log(p2 / spot) + 0.5 * sigma * sigma * T) / (sigma * sqT);
+      prob += Math.max(0, normCdf(z2) - normCdf(z1));
+    }
+    return Math.max(0, Math.min(99.9, prob * 100));
+  }
+
+  function recalcBuilder() {
+    var chain = S.chain;
+    var b = S.builder;
+    if (!chain || !chain.ok) return;
+    var spot = num(chain.spot_price) || num(chain.atm_strike) || 0;
+    var atm = num(chain.atm_strike) || spot;
+    var step = num(chain.strike_interval) || 50;
+    var lot = num(chain.lot_size) || 1;
+    var mult = Math.max(1, b.multiplier || 1);
+    var dte = Math.max(1, num(chain.dte_days) !== null ? num(chain.dte_days) : 5);
+    var remDays = Math.max(0.05, dte - (b.dayOffset || 0));
+    var T_sim = remDays / 365;
+    var T_exp = dte / 365;
+    var atmIv = num(chain.atm_iv) || 14;
+
+    setText("stDayLabel", "Day " + (b.dayOffset || 0) + " / " + dte);
+    setText("stIvShiftVal", (b.ivShift > 0 ? "+" : "") + (b.ivShift || 0) + "%");
+    setText("stMultVal", mult + "x");
+
+    var legs = b.legs || [];
+    var netUnit = 0, netEntryTotal = 0;
+    var netD = 0, netG = 0, netT = 0, netV = 0, netR = 0;
+    legs.forEach(function (l) {
+      var sign = l.side === "BUY" ? 1 : -1;
+      var qty = l.lots * lot * mult;
+      netUnit += -sign * l.entry * l.lots;
+      netEntryTotal += -sign * l.entry * qty;
+      netD += sign * (l.delta || 0) * l.lots * mult;
+      netG += sign * (l.gamma || 0) * l.lots * mult;
+      netT += sign * (l.theta || 0) * qty;
+      netV += sign * (l.vega || 0) * qty;
+      netR += sign * (l.rho || 0) * qty;
+    });
+
+    var xs = [];
+    var half = 12;
+    for (var i = -half; i <= half; i++) xs.push(Math.round((atm + i * step) * 100) / 100);
+
+    function evalAt(x, T_eval, isExpiry) {
+      var pnl = 0;
+      legs.forEach(function (l) {
+        var sign = l.side === "BUY" ? 1 : -1;
+        var qty = l.lots * lot * mult;
+        var sigma = Math.max(0.02, ((l.iv || atmIv) + (b.ivShift || 0)) / 100);
+        var val = isExpiry
+          ? (l.type === "CE" ? Math.max(x - l.strike, 0) : Math.max(l.strike - x, 0))
+          : b76(x, l.strike, T_eval, sigma, l.type).price;
+        pnl += sign * (val - l.entry) * qty;
+      });
+      return Math.round(pnl);
+    }
+
+    var expCurve = xs.map(function (x) { return { price: x, pnl: evalAt(x, 0, true) }; });
+    var todCurve = xs.map(function (x) { return { price: x, pnl: evalAt(x, T_sim, false) }; });
+
+    var maxP = Math.max.apply(null, expCurve.map(function (p) { return p.pnl; }));
+    var minP = Math.min.apply(null, expCurve.map(function (p) { return p.pnl; }));
+    var netCeLots = legs.reduce(function (s, l) { return l.type === "CE" ? s + (l.side === "BUY" ? l.lots : -l.lots) : s; }, 0);
+    var netPeLots = legs.reduce(function (s, l) { return l.type === "PE" ? s + (l.side === "BUY" ? l.lots : -l.lots) : s; }, 0);
+    var unlimProfit = netCeLots > 0;
+    var unlimLoss = netCeLots < 0 || netPeLots < 0;
+
+    var expBe = findBreakevens(expCurve);
+    var todBe = findBreakevens(todCurve);
+    var expPop = calcPopPct(expCurve, spot, atmIv, T_exp);
+    var todPop = calcPopPct(todCurve, spot, Math.max(2, atmIv + (b.ivShift || 0)), T_sim);
+
+    var meta = STRAT_META[b.strategy] || { label: "Custom Strategy", desc: "Custom multi-leg combination built on live option chain premiums and Black-76 Greeks." };
+    setText("stKpiName", meta.label);
+    setText("stKpiFair", fmtNum(spot, 1));
+    var creditStr = (netEntryTotal >= 0 ? "Cr +" : "Dr −") + "₹" + fmtNum(Math.abs(netEntryTotal), 0);
+    var netEl = $("#stKpiNetPrice");
+    if (netEl) {
+      netEl.textContent = creditStr;
+      netEl.className = netEntryTotal >= 0 ? "text-green" : "text-red";
+    }
+    setText("stKpiMaxP", unlimProfit ? "Unlimited" : "₹" + fmtNum(maxP, 0));
+    setText("stKpiMaxL", unlimLoss ? "Unlimited" : "₹" + fmtNum(minP, 0));
+    setText("stKpiExpBe", expBe.length ? expBe.map(function (x) { return fmtNum(x, 0); }).join(" / ") : "N/A");
+    setText("stKpiTodBe", todBe.length ? todBe.map(function (x) { return fmtNum(x, 0); }).join(" / ") : "N/A");
+    setText("stKpiExpPop", expPop !== null ? expPop.toFixed(1) + "%" : "N/A");
+    setText("stKpiTodPop", todPop !== null ? todPop.toFixed(1) + "%" : "N/A");
+    setText("stratUnderstandBox", meta.label + ": " + meta.desc + " (1 lot = " + lot + " qty · Net " + creditStr + ")");
+
+    setText("stNetDelta", fmtSigned(netD, 2));
+    setText("stNetGamma", fmtSigned(netG, 4));
+    var thEl = $("#stNetTheta");
+    if (thEl) {
+      thEl.textContent = (netT >= 0 ? "+" : "−") + "₹" + fmtNum(Math.abs(netT), 0) + "/d";
+      thEl.className = netT >= 0 ? "text-green" : "text-red";
+    }
+    setText("stNetVega", (netV >= 0 ? "+" : "−") + "₹" + fmtNum(Math.abs(netV), 0));
+    setText("stNetRho", (netR >= 0 ? "+" : "−") + "₹" + fmtNum(Math.abs(netR), 0));
+
+    var tgt = num(b.target) !== null ? num(b.target) : spot;
+    var tgtPnl = evalAt(tgt, T_sim, b.dayOffset >= dte);
+    var tgtEl = $("#stTargetPnl");
+    if (tgtEl) {
+      tgtEl.textContent = (tgtPnl >= 0 ? "+" : "−") + "₹" + fmtNum(Math.abs(tgtPnl), 0);
+      tgtEl.className = tgtPnl >= 0 ? "text-green" : "text-red";
+    }
+
+    renderStratLegsTable();
+    renderArchitectPayoffSvg($("#payoffChart"), {
+      expCurve: expCurve,
+      todCurve: todCurve,
+      spot: spot,
+      target: tgt,
+      rows: chain.rows || []
+    });
+    renderFourMistakes(legs, {
+      netCeLots: netCeLots,
+      netPeLots: netPeLots,
+      netTheta: netT,
+      netVega: netV,
+      atmIv: atmIv,
+      dte: dte,
+      unlimLoss: unlimLoss,
+      maxP: maxP,
+      minP: minP
+    });
+  }
+
+  function renderStratLegsTable() {
+    var tbody = $("#stratLegsBody");
+    if (!tbody) return;
+    var chain = S.chain || {};
+    var lot = num(chain.lot_size) || 1;
+    var exp = chain.nearest_expiry || "—";
+    var mult = Math.max(1, S.builder.multiplier || 1);
+    var legs = S.builder.legs || [];
+    if (!legs.length) {
+      tbody.innerHTML = '<tr><td colspan="9" class="muted-cell">No legs — click + Add leg or choose a strategy.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = legs.map(function (l, idx) {
+      var sign = l.side === "BUY" ? 1 : -1;
+      var qty = l.lots * lot * mult;
+      var mtm = sign * (l.cmp - l.entry) * qty;
+      return '<tr data-leg="' + idx + '">' +
+        '<td><button type="button" class="tp-bs-pill ' + (l.side === "BUY" ? "buy" : "sell") + '" data-act="bs">' + (l.side === "BUY" ? "B" : "S") + "</button></td>" +
+        "<td>" + esc(exp) + "</td>" +
+        '<td><div class="tp-stepper"><button type="button" class="tp-step-btn" data-act="k-minus">−</button><span>' + fmtNum(l.strike, 0) + '</span><button type="button" class="tp-step-btn" data-act="k-plus">+</button></div></td>' +
+        '<td><button type="button" class="tp-type-pill" data-act="type">' + esc(l.type) + "</button></td>" +
+        '<td><div class="tp-stepper"><button type="button" class="tp-step-btn" data-act="q-minus">−</button><span>' + fmtNum(qty, 0) + '</span><button type="button" class="tp-step-btn" data-act="q-plus">+</button></div></td>' +
+        "<td>" + fmtPrice(l.entry) + "</td>" +
+        "<td>" + fmtPrice(l.cmp) + "</td>" +
+        '<td class="' + (mtm >= 0 ? "text-green" : "text-red") + '">' + (mtm >= 0 ? "+" : "−") + fmtNum(Math.abs(mtm), 0) + "</td>" +
+        '<td><button type="button" class="tp-step-btn" data-act="del" title="Remove leg">×</button></td>' +
+        "</tr>";
+    }).join("");
+  }
+
+  function renderArchitectPayoffSvg(el, d) {
+    if (!el) return;
+    if (!d || !d.expCurve || d.expCurve.length < 2) {
+      el.innerHTML = '<div class="tp-empty-inline">Awaiting option chain premiums for payoff.</div>';
+      return;
+    }
+    var w = 460, h = 220, padL = 38, padR = 14, padT = 14, padB = 22;
+    var exp = d.expCurve, tod = d.todCurve;
+    var allPnls = exp.map(function (p) { return p.pnl; }).concat(tod.map(function (p) { return p.pnl; }), [0]);
+    var minP = Math.min.apply(null, allPnls), maxP = Math.max.apply(null, allPnls);
+    var spanP = (maxP - minP) || 1;
+    var x0 = exp[0].price, xN = exp[exp.length - 1].price, spanX = (xN - x0) || 1;
+    function px(price) { return padL + ((price - x0) / spanX) * (w - padL - padR); }
+    function py(pnl) { return padT + (1 - (pnl - minP) / spanP) * (h - padT - padB); }
+    var yZero = py(0);
+
+    // Subtle OI bars in background
+    var maxOi = 1;
+    (d.rows || []).forEach(function (r) {
+      maxOi = Math.max(maxOi, num(r.ce && r.ce.oi) || 0, num(r.pe && r.pe.oi) || 0);
+    });
+    var oiBars = (d.rows || []).filter(function (r) {
+      var s = num(r.strike);
+      return s !== null && s >= x0 && s <= xN;
+    }).map(function (r) {
+      var x = px(num(r.strike));
+      var ceH = ((num(r.ce && r.ce.oi) || 0) / maxOi) * ((h - padT - padB) * 0.42);
+      var peH = ((num(r.pe && r.pe.oi) || 0) / maxOi) * ((h - padT - padB) * 0.42);
+      return '<rect x="' + (x - 3).toFixed(1) + '" y="' + (h - padB - ceH).toFixed(1) + '" width="2.5" height="' + ceH.toFixed(1) + '" fill="rgba(16,185,129,.20)"/>' +
+        '<rect x="' + (x + 0.5).toFixed(1) + '" y="' + (h - padB - peH).toFixed(1) + '" width="2.5" height="' + peH.toFixed(1) + '" fill="rgba(239,68,68,.20)"/>';
+    }).join("");
+
+    var expPts = exp.map(function (p) { return px(p.price).toFixed(1) + "," + py(p.pnl).toFixed(1); }).join(" ");
+    var todPts = tod.map(function (p) { return px(p.price).toFixed(1) + "," + py(p.pnl).toFixed(1); }).join(" ");
+    var spotX = px(d.spot), tgtX = px(d.target);
+
+    el.innerHTML = '<svg viewBox="0 0 ' + w + " " + h + '" preserveAspectRatio="none">' +
+      oiBars +
+      '<line x1="' + padL + '" y1="' + yZero.toFixed(1) + '" x2="' + (w - padR) + '" y2="' + yZero.toFixed(1) + '" stroke="rgba(148,163,184,.45)" stroke-width="1" stroke-dasharray="3 3"/>' +
+      '<line x1="' + spotX.toFixed(1) + '" y1="' + padT + '" x2="' + spotX.toFixed(1) + '" y2="' + (h - padB) + '" stroke="rgba(148,163,184,.65)" stroke-width="1" stroke-dasharray="2 3"/>' +
+      '<line x1="' + tgtX.toFixed(1) + '" y1="' + padT + '" x2="' + tgtX.toFixed(1) + '" y2="' + (h - padB) + '" stroke="rgba(168,85,247,.75)" stroke-width="1.2" stroke-dasharray="3 2"/>' +
+      '<polyline points="' + expPts + '" fill="none" stroke="#F59E0B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<polyline points="' + todPts + '" fill="none" stroke="#38BDF8" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>' +
+      '<text x="4" y="' + (padT + 8) + '" fill="#64748B" font-size="8">' + compactSigned(maxP) + "</text>" +
+      '<text x="4" y="' + (yZero + 3).toFixed(1) + '" fill="#94A3B8" font-size="8">0</text>' +
+      '<text x="4" y="' + (h - padB) + '" fill="#64748B" font-size="8">' + compactSigned(minP) + "</text>" +
+      '<text x="' + padL + '" y="' + (h - 6) + '" fill="#64748B" font-size="8">' + fmtNum(x0, 0) + "</text>" +
+      '<text x="' + spotX.toFixed(1) + '" y="' + (h - 6) + '" text-anchor="middle" fill="#CBD5E1" font-size="8">Spot ' + fmtNum(d.spot, 0) + "</text>" +
+      '<text x="' + (w - padR) + '" y="' + (h - 6) + '" text-anchor="end" fill="#64748B" font-size="8">' + fmtNum(xN, 0) + "</text>" +
+      "</svg>";
+  }
+
+  function renderFourMistakes(legs, st) {
+    var grid = $("#stratMistakesGrid");
+    if (!grid) return;
+    var checks = [];
+    // 1. Undefined / Naked Risk
+    if (st.unlimLoss) {
+      checks.push({ status: "risk", tag: "Risk", title: "1. Undefined / Naked Risk", msg: "Short option leg lacks an outer wing hedge. Add a protective OTM buy leg (e.g. Iron Condor) to cap tail loss." });
+    } else {
+      checks.push({ status: "pass", tag: "Defined", title: "1. Undefined / Naked Risk", msg: "All short exposures are hedged with protective wings — max loss is strictly capped." });
+    }
+    // 2. IV & Vega Mismatch
+    if (st.atmIv >= 16 && st.netVega > 0) {
+      checks.push({ status: "warn", tag: "Caution", title: "2. IV & Vega Mismatch", msg: "Net Long Vega (+₹" + fmtNum(st.netVega, 0) + ") while ATM IV is elevated (" + st.atmIv.toFixed(1) + "%). Post-event IV crush can hurt." });
+    } else if (st.atmIv <= 12 && st.netVega < 0) {
+      checks.push({ status: "warn", tag: "Caution", title: "2. IV & Vega Mismatch", msg: "Net Short Vega while ATM IV is compressed (" + st.atmIv.toFixed(1) + "%). Any IV spike will expand MTM loss." });
+    } else {
+      checks.push({ status: "pass", tag: "Aligned", title: "2. IV & Vega Mismatch", msg: "Vega exposure aligns with current ATM IV (" + st.atmIv.toFixed(1) + "%)." });
+    }
+    // 3. Theta Decay vs DTE
+    if (st.dte <= 3 && st.netTheta < 0) {
+      checks.push({ status: "risk", tag: "Bleed", title: "3. Theta Decay vs DTE", msg: "Only " + st.dte + " DTE left with negative Theta (−₹" + fmtNum(Math.abs(st.netTheta), 0) + "/day). Time decay works rapidly against you." });
+    } else if (!st.unlimLoss && st.maxP > 0 && Math.abs(st.minP) > st.maxP * 3) {
+      checks.push({ status: "warn", tag: "Skewed", title: "3. Theta Decay vs DTE", msg: "Max loss exceeds 3× max profit. Tighten wing width or target higher credit." });
+    } else {
+      checks.push({ status: "pass", tag: "Healthy", title: "3. Theta Decay vs DTE", msg: "Theta (" + (st.netTheta >= 0 ? "+" : "−") + "₹" + fmtNum(Math.abs(st.netTheta), 0) + "/d) and " + st.dte + " DTE profile are balanced." });
+    }
+    // 4. Liquidity, Spread & Balance
+    var illiquid = legs.filter(function (l) { return l.cmp <= 0 || (l.oi || 0) < 100 || (l.bid && l.ask && l.cmp > 0 && ((l.ask - l.bid) / l.cmp) > 0.08); });
+    if (illiquid.length) {
+      checks.push({ status: "warn", tag: "Check", title: "4. Liquidity & Leg Balance", msg: illiquid.length + " leg(s) show low OI, zero LTP, or wide bid-ask spread (>8%). Use limit orders." });
+    } else {
+      checks.push({ status: "pass", tag: "Liquid", title: "4. Liquidity & Leg Balance", msg: "All " + legs.length + " leg(s) have active OI and tight live quotes." });
+    }
+
+    var warnCount = checks.filter(function (c) { return c.status !== "pass"; }).length;
+    setText("stMistakesSummary", warnCount === 0 ? "All 4 guardrails passed" : warnCount + " guardrail warning(s) detected");
+    grid.innerHTML = checks.map(function (c) {
+      return '<div class="tp-mistake-card ' + c.status + '">' +
+        '<div class="tp-mistake-top"><strong>' + esc(c.title) + '</strong><span class="tp-mistake-tag ' + c.status + '">' + esc(c.tag) + "</span></div>" +
+        "<span>" + esc(c.msg) + "</span></div>";
+    }).join("");
+  }
+
   function renderStrategies(data) {
     if (!data || !data.ok) return;
+    S.strategies = data;
     var cards = data.strategies || [];
     var wrap = $("#strategyCards");
+    var view = S.builder.view || "all";
+    var allTemplates = Object.keys(STRAT_META).map(function (k) {
+      var serverCard = cards.filter(function (c) { return c.key === k; })[0];
+      return Object.assign({ key: k, available: true }, STRAT_META[k], serverCard || {});
+    });
+    var visible = view === "all"
+      ? allTemplates.slice(0, 4)
+      : allTemplates.filter(function (t) { return t.view === view; });
+
     if (wrap) {
-      var icons = { bull_call_spread: "↗", bear_put_spread: "↘", iron_condor: "▣", long_straddle: "⚡" };
-      wrap.innerHTML = cards.map(function (c) {
-        var profit = c.available ? "Max P " + lbl(c.max_profit, c.max_profit_label) : "Premiums unavailable";
-        var loss = c.available ? "Max L " + lbl(c.max_loss, c.max_loss_label) : "";
-        return '<div class="tp-strategy-card" data-strategy="' + esc(c.key) + '">' +
-          '<span class="tp-strat-icon">' + (icons[c.key] || "◎") + "</span>" +
-          "<div><strong>" + esc(c.label) + "</strong><span>" + profit + "</span></div>" +
-          "<em" + (loss ? ' title="' + esc(loss) + '"' : "") + ">" + loss + "</em></div>";
+      wrap.innerHTML = visible.map(function (c) {
+        var isActive = S.builder.strategy === c.key;
+        var profit = c.max_profit !== undefined ? "Max P " + lbl(c.max_profit, c.max_profit_label) : c.view.toUpperCase();
+        var loss = c.max_loss !== undefined ? "Max L " + lbl(c.max_loss, c.max_loss_label) : "Click to build";
+        return '<div class="tp-strategy-card ' + (isActive ? "active" : "") + '" data-strategy="' + esc(c.key) + '">' +
+          '<span class="tp-strat-icon">' + (c.icon || "◎") + "</span>" +
+          "<div><strong>" + esc(c.label) + "</strong><span>" + esc(profit) + "</span></div>" +
+          "<em" + (loss ? ' title="' + esc(loss) + '"' : "") + ">" + esc(loss) + "</em></div>";
       }).join("");
       $$("#strategyCards .tp-strategy-card").forEach(function (el) {
         el.style.cursor = "pointer";
         el.onclick = function () {
           var key = el.getAttribute("data-strategy");
+          S.builder.strategy = key;
           var sel = $("#payoffStrategy");
-          if (sel) { sel.value = key; }
+          if (sel) sel.value = key;
+          S.builder.legs = buildTemplateLegs(key);
+          recalcBuilder();
           loadPayoff(key, true);
+          renderStrategies(data);
         };
       });
     }
@@ -1228,37 +1692,24 @@
       recEl.innerHTML = '<div><strong style="color:#60a5fa;">⚡ Market Structure (' + esc(volLevel) + (atmIv ? " · ATM IV " + atmIv.toFixed(1) + "%" : "") + (vixVal !== null ? " · VIX " + vixVal.toFixed(2) : "") + " · PCR " + pcr.toFixed(2) + "):</strong> " + esc(volStrat) + "</div>" +
         '<div style="margin-top:3px;color:var(--tp-muted);"><strong style="color:#f59e0b;">🔀 One-Leg-Out Setup:</strong> ' + esc(oneLegStrat) + "</div>";
     }
-    var first = cards.filter(function (c) { return c.available; })[0] || cards[0];
-    var sel = $("#payoffStrategy");
-    if (first && sel) {
-      var currentValid = $$("option", sel).some(function (o) { return o.value === sel.value; });
-      if (!currentValid) sel.value = first.key;
-      loadPayoff(sel.value, false);
-    }
+    if (S.chain && S.chain.ok) syncBuilderWithChain(S.chain);
   }
 
   function loadPayoff(strategy, highlight) {
     if (!S.chain || !S.chain.ok) return;
-    return guard("payoff", api("/api/pro/strategy?ticker=" + encodeURIComponent(S.ticker) + "&strategy=" + encodeURIComponent(strategy))).then(function (res) {
+    var apiStrat = ["long_straddle", "short_strangle", "bull_call_spread", "bear_put_spread", "iron_condor"].indexOf(strategy) !== -1
+      ? strategy
+      : "long_straddle";
+    return guard("payoff", api("/api/pro/strategy?ticker=" + encodeURIComponent(S.ticker) + "&strategy=" + encodeURIComponent(apiStrat))).then(function (res) {
       if (!res || !res.ok) {
-        renderPayoffSvg($("#payoffChart"), null);
         renderPayoffSvg($("#miniPayoff"), null);
-        if (res && res.error) toast("Payoff unavailable: " + res.error, "error");
         return;
       }
       S.payoff = res;
-      renderPayoffSvg($("#payoffChart"), res.curve, res.spot);
       renderPayoffSvg($("#miniPayoff"), res.curve, res.spot);
       setText("builderMaxProfit", lbl(res.max_profit, res.max_profit_label));
       setText("builderMaxLoss", lbl(res.max_loss, res.max_loss_label));
       setText("builderBreakeven", res.breakevens && res.breakevens.length ? res.breakevens.map(function (b) { return fmtNum(b, 0); }).join(" / ") : "N/A");
-      var metrics = $("#payoffMetrics");
-      if (metrics) {
-        metrics.innerHTML =
-          "<div><span>Max profit</span><strong class=\"text-green\">" + lbl(res.max_profit, res.max_profit_label) + "</strong></div>" +
-          "<div><span>Max loss</span><strong class=\"text-red\">" + lbl(res.max_loss, res.max_loss_label) + "</strong></div>" +
-          "<div><span>Breakeven</span><strong>" + (res.breakevens && res.breakevens.length ? res.breakevens.map(function (b) { return fmtNum(b, 0); }).join(" / ") : "N/A") + "</strong></div>";
-      }
       if (highlight) toast("Payoff recalculated for " + strategy.replace(/_/g, " ") + ". Illustration only.", "info");
     });
   }
@@ -1744,7 +2195,88 @@
     });
 
     $("#builderOpenBtn").addEventListener("click", function () { scrollToSection("strategy-analytics"); });
-    $("#payoffStrategy").addEventListener("change", function (e) { loadPayoff(e.target.value, false); });
+    $("#payoffStrategy").addEventListener("change", function (e) {
+      S.builder.strategy = e.target.value;
+      S.builder.legs = buildTemplateLegs(e.target.value);
+      recalcBuilder();
+      loadPayoff(e.target.value, false);
+    });
+    $$("#stratViewPills .tp-pill-btn").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        $$("#stratViewPills .tp-pill-btn").forEach(function (x) { x.classList.remove("active"); });
+        btn.classList.add("active");
+        S.builder.view = btn.getAttribute("data-view") || "all";
+        if (S.strategies) renderStrategies(S.strategies);
+      });
+    });
+    var legsBody = $("#stratLegsBody");
+    if (legsBody) {
+      legsBody.addEventListener("click", function (e) {
+        var btn = e.target.closest("button[data-act]");
+        var tr = e.target.closest("tr[data-leg]");
+        if (!btn || !tr) return;
+        var idx = parseInt(tr.getAttribute("data-leg"), 10);
+        var leg = S.builder.legs[idx];
+        if (!leg) return;
+        var act = btn.getAttribute("data-act");
+        var step = (S.chain && num(S.chain.strike_interval)) || 50;
+        if (act === "bs") leg.side = leg.side === "BUY" ? "SELL" : "BUY";
+        else if (act === "type") {
+          var newType = leg.type === "CE" ? "PE" : "CE";
+          var f = makeLeg(leg.side, leg.strike, newType, leg.lots);
+          S.builder.legs[idx] = f;
+        } else if (act === "k-minus" || act === "k-plus") {
+          var nk = leg.strike + (act === "k-plus" ? step : -step);
+          S.builder.legs[idx] = makeLeg(leg.side, nk, leg.type, leg.lots);
+        } else if (act === "q-minus") leg.lots = Math.max(1, leg.lots - 1);
+        else if (act === "q-plus") leg.lots = Math.min(100, leg.lots + 1);
+        else if (act === "del") S.builder.legs.splice(idx, 1);
+        S.builder.strategy = "custom";
+        recalcBuilder();
+      });
+    }
+    var addLegBtn = $("#stAddLegBtn");
+    if (addLegBtn) addLegBtn.addEventListener("click", function () {
+      var atm = (S.chain && num(S.chain.atm_strike)) || 0;
+      S.builder.legs.push(makeLeg("BUY", atm, "CE", 1));
+      S.builder.strategy = "custom";
+      recalcBuilder();
+    });
+    var resetLegBtn = $("#stResetLegsBtn");
+    if (resetLegBtn) resetLegBtn.addEventListener("click", function () {
+      var key = $("#payoffStrategy") ? $("#payoffStrategy").value : "short_strangle";
+      S.builder.strategy = key;
+      S.builder.multiplier = 1;
+      S.builder.dayOffset = 0;
+      S.builder.ivShift = 0;
+      S.builder.legs = buildTemplateLegs(key);
+      var sl = $("#stDaySlider");
+      if (sl) sl.value = "0";
+      recalcBuilder();
+    });
+    var multMinus = $("#stMultMinus"), multPlus = $("#stMultPlus");
+    if (multMinus) multMinus.addEventListener("click", function () { S.builder.multiplier = Math.max(1, (S.builder.multiplier || 1) - 1); recalcBuilder(); });
+    if (multPlus) multPlus.addEventListener("click", function () { S.builder.multiplier = Math.min(50, (S.builder.multiplier || 1) + 1); recalcBuilder(); });
+    var tMinus = $("#stTargetMinus"), tPlus = $("#stTargetPlus"), tInp = $("#stTargetInput");
+    function setTgt(val) {
+      S.builder.target = val;
+      if (tInp) tInp.value = Math.round(val);
+      recalcBuilder();
+    }
+    if (tMinus) tMinus.addEventListener("click", function () {
+      var step = (S.chain && num(S.chain.strike_interval)) || 50;
+      setTgt((num(S.builder.target) || (S.chain && num(S.chain.spot_price)) || 0) - step);
+    });
+    if (tPlus) tPlus.addEventListener("click", function () {
+      var step = (S.chain && num(S.chain.strike_interval)) || 50;
+      setTgt((num(S.builder.target) || (S.chain && num(S.chain.spot_price)) || 0) + step);
+    });
+    if (tInp) tInp.addEventListener("change", function () { var v = num(tInp.value); if (v !== null) { S.builder.target = v; recalcBuilder(); } });
+    var daySl = $("#stDaySlider");
+    if (daySl) daySl.addEventListener("input", function () { S.builder.dayOffset = parseInt(daySl.value, 10) || 0; recalcBuilder(); });
+    var ivM = $("#stIvMinus"), ivP = $("#stIvPlus");
+    if (ivM) ivM.addEventListener("click", function () { S.builder.ivShift = Math.max(-15, (S.builder.ivShift || 0) - 1); recalcBuilder(); });
+    if (ivP) ivP.addEventListener("click", function () { S.builder.ivShift = Math.min(30, (S.builder.ivShift || 0) + 1); recalcBuilder(); });
     $("#portfolioAccount").addEventListener("change", function (e) {
       S.accountFilter = e.target.value;
       if (S.accounts) renderPortfolio(S.accounts, S.accountFilter);

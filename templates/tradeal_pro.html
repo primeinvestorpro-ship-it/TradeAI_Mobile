@@ -827,34 +827,151 @@
       <section class="tp-bottom-grid">
         <article class="tp-card tp-strategies-card" id="strategy-analytics">
           <header class="tp-card-head">
-            <div class="tp-card-title"><span class="tp-title-icon tp-title-amber">🏆</span><div><h2>Strategy Analytics</h2><p>Volatility &amp; One-Leg-Out setups · simulated</p></div></div>
-            <span class="tp-mini-badge">NO ORDERS</span>
+            <div class="tp-card-title"><span class="tp-title-icon tp-title-amber">🏆</span><div><h2>Strategy Analytics</h2><p>From a market view to a strategy you understand · one price, Greeks &amp; 4-mistake guardrails</p></div></div>
+            <div class="tp-strat-head-right">
+              <div class="tp-view-pills" id="stratViewPills" role="group" aria-label="Market view">
+                <button type="button" class="tp-pill-btn active" data-view="all">All</button>
+                <button type="button" class="tp-pill-btn" data-view="bullish">Bullish</button>
+                <button type="button" class="tp-pill-btn" data-view="bearish">Bearish</button>
+                <button type="button" class="tp-pill-btn" data-view="neutral">Neutral</button>
+                <button type="button" class="tp-pill-btn" data-view="volatile">Volatile</button>
+              </div>
+              <span class="tp-mini-badge">NO ORDERS</span>
+            </div>
           </header>
-          <div id="tpStratRecBox" style="margin-bottom:10px;padding:8px 10px;border-radius:8px;border:1px solid rgba(59,130,246,0.35);background:rgba(59,130,246,0.08);font-size:11px;line-height:1.45;">
-            <strong style="color:#60a5fa;">⚡ Volatility &amp; One-Leg-Out Fit:</strong> Evaluating live India VIX, ATM IV &amp; PCR…
+
+          <div id="tpStratRecBox" class="tp-strat-rec-box">
+            <strong style="color:#60a5fa;">⚡ Market Structure:</strong> Evaluating live India VIX, ATM IV &amp; PCR…
           </div>
+
           <div class="tp-strategy-cards" id="strategyCards">
             <div class="tp-strategy-card"><span class="tp-strat-icon">↗</span><div><strong>Bull Call Spread</strong><span>Awaiting premiums</span></div><em>—</em></div>
             <div class="tp-strategy-card"><span class="tp-strat-icon">↘</span><div><strong>Bear Put Spread</strong><span>Awaiting premiums</span></div><em>—</em></div>
             <div class="tp-strategy-card"><span class="tp-strat-icon">▣</span><div><strong>Iron Condor</strong><span>Awaiting premiums</span></div><em>—</em></div>
             <div class="tp-strategy-card"><span class="tp-strat-icon">⚡</span><div><strong>Long Straddle</strong><span>Awaiting premiums</span></div><em>—</em></div>
           </div>
-          <div class="tp-payoff-panel">
-            <div class="tp-payoff-head">
-              <select id="payoffStrategy">
-                <option value="long_straddle">Long Straddle</option>
-                <option value="short_strangle">Short Strangle</option>
-                <option value="bull_call_spread">Bull Call Spread</option>
-                <option value="bear_put_spread">Bear Put Spread</option>
-                <option value="iron_condor">Iron Condor</option>
-              </select>
-              <span>Expiry payoff · per 1 lot</span>
+
+          <div class="tp-strat-understand" id="stratUnderstandBox">Select a market view or strategy template to inspect its payoff, single net price, Greeks, and risk guardrails.</div>
+
+          <!-- Panel 1: The strategy as one price, with its Greeks -->
+          <div class="tp-strat-kpi-strip" id="stratKpiStrip">
+            <div><span>STRATEGY</span><strong id="stKpiName">Short Strangle</strong></div>
+            <div><span>FAIR PRICE</span><strong id="stKpiFair">—</strong></div>
+            <div><span>NET PRICE</span><strong id="stKpiNetPrice">—</strong></div>
+            <div><span>MAX PROFIT</span><strong id="stKpiMaxP" class="text-green">—</strong></div>
+            <div><span>MAX LOSS</span><strong id="stKpiMaxL" class="text-red">—</strong></div>
+            <div><span>EXP BREAKEVEN</span><strong id="stKpiExpBe">—</strong></div>
+            <div><span>TODAY BREAKEVEN</span><strong id="stKpiTodBe">—</strong></div>
+            <div><span>EXP POP</span><strong id="stKpiExpPop">—</strong></div>
+            <div><span>TODAY POP</span><strong id="stKpiTodPop">—</strong></div>
+          </div>
+
+          <div class="tp-strat-greeks-strip" id="stratGreeksStrip">
+            <div><span>Net Delta (Δ)</span><strong id="stNetDelta">—</strong></div>
+            <div><span>Net Gamma (Γ)</span><strong id="stNetGamma">—</strong></div>
+            <div><span>Net Theta (Θ/day)</span><strong id="stNetTheta">—</strong></div>
+            <div><span>Net Vega (V/1% IV)</span><strong id="stNetVega">—</strong></div>
+            <div><span>Net Rho (ρ)</span><strong id="stNetRho">—</strong></div>
+          </div>
+
+          <!-- Panel 2-5: Quantsapp Architect 2-column Builder + Dual Payoff -->
+          <div class="tp-architect-grid">
+            <div class="tp-architect-left">
+              <div class="tp-architect-bar">
+                <strong>Position Legs</strong>
+                <div class="tp-architect-controls">
+                  <select id="payoffStrategy" aria-label="Select strategy">
+                    <option value="short_strangle">Short Strangle</option>
+                    <option value="short_straddle">Short Straddle</option>
+                    <option value="iron_condor">Iron Condor</option>
+                    <option value="iron_butterfly">Iron Butterfly</option>
+                    <option value="bull_call_spread">Bull Call Spread</option>
+                    <option value="bull_put_spread">Bull Put Spread</option>
+                    <option value="bear_put_spread">Bear Put Spread</option>
+                    <option value="bear_call_spread">Bear Call Spread</option>
+                    <option value="long_straddle">Long Straddle</option>
+                    <option value="long_strangle">Long Strangle</option>
+                  </select>
+                  <button type="button" class="tp-btn-xs" id="stAddLegBtn">+ Add leg</button>
+                  <button type="button" class="tp-btn-xs" id="stResetLegsBtn">Reset</button>
+                  <span class="tp-mult-wrap">Mult
+                    <button type="button" class="tp-step-btn" id="stMultMinus">−</button>
+                    <strong id="stMultVal">1x</strong>
+                    <button type="button" class="tp-step-btn" id="stMultPlus">+</button>
+                  </span>
+                </div>
+              </div>
+
+              <div class="tp-table-wrap tp-legs-wrap">
+                <table class="tp-mini-table tp-legs-table">
+                  <thead>
+                    <tr>
+                      <th>B/S</th>
+                      <th>Expiry</th>
+                      <th>Strike</th>
+                      <th>Type</th>
+                      <th>Net Qty</th>
+                      <th>Entry</th>
+                      <th>CMP</th>
+                      <th>MTM</th>
+                      <th></th>
+                    </tr>
+                  </thead>
+                  <tbody id="stratLegsBody">
+                    <tr><td colspan="9" class="muted-cell">Load an option chain to build legs.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div class="tp-whatif-bar">
+                <div class="tp-whatif-item">
+                  <span>TARGET <strong id="stTargetPnl" class="text-green">—</strong></span>
+                  <div class="tp-stepper">
+                    <button type="button" class="tp-step-btn" id="stTargetMinus">−</button>
+                    <input type="number" id="stTargetInput" class="tp-whatif-num" step="50" />
+                    <button type="button" class="tp-step-btn" id="stTargetPlus">+</button>
+                  </div>
+                </div>
+                <div class="tp-whatif-item tp-whatif-slider">
+                  <span>SIMULATED DAY: <strong id="stDayLabel">Day 0 / 0</strong></span>
+                  <input type="range" id="stDaySlider" min="0" max="7" value="0" step="1" />
+                </div>
+                <div class="tp-whatif-item">
+                  <span>IV CHANGE (%)</span>
+                  <div class="tp-stepper">
+                    <button type="button" class="tp-step-btn" id="stIvMinus">−</button>
+                    <strong id="stIvShiftVal">0%</strong>
+                    <button type="button" class="tp-step-btn" id="stIvPlus">+</button>
+                  </div>
+                </div>
+              </div>
             </div>
-            <div class="tp-payoff-chart" id="payoffChart"></div>
-            <div class="tp-payoff-metrics" id="payoffMetrics">
-              <div><span>Max profit</span><strong>—</strong></div>
-              <div><span>Max loss</span><strong>—</strong></div>
-              <div><span>Breakeven</span><strong>—</strong></div>
+
+            <div class="tp-architect-right">
+              <div class="tp-payoff-head">
+                <span class="tp-payoff-legend">
+                  <i><b style="background:#F59E0B"></b>At expiry</i>
+                  <i><b style="background:#38BDF8"></b>Today (T+0)</i>
+                  <i><b style="background:#94A3B8"></b>Spot</i>
+                  <i><b style="background:#A855F7"></b>Target</i>
+                </span>
+                <span id="stPayoffUnit">Per lot · live premiums</span>
+              </div>
+              <div class="tp-payoff-chart tp-payoff-chart-lg" id="payoffChart"></div>
+            </div>
+          </div>
+
+          <!-- Avoid Four Mistakes Traders Make -->
+          <div class="tp-mistakes-wrap">
+            <div class="tp-mistakes-head">
+              <strong>🛡 Avoid Four Mistakes Traders Make When Building a Strategy</strong>
+              <span id="stMistakesSummary">Evaluating current legs…</span>
+            </div>
+            <div class="tp-mistakes-grid" id="stratMistakesGrid">
+              <div class="tp-mistake-card"><strong>1. Undefined / Naked Risk</strong><span>Checking leg protection…</span></div>
+              <div class="tp-mistake-card"><strong>2. IV &amp; Vega Mismatch</strong><span>Checking IV regime…</span></div>
+              <div class="tp-mistake-card"><strong>3. Theta Decay vs DTE</strong><span>Checking time decay…</span></div>
+              <div class="tp-mistake-card"><strong>4. Liquidity &amp; Leg Balance</strong><span>Checking spreads &amp; OI…</span></div>
             </div>
           </div>
         </article>
