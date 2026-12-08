@@ -3210,9 +3210,14 @@
         show = (id === "tpIndexGrid" || id === "trader-toolkit" || !!sec.querySelector("#trader-toolkit"));
       } else if (m === "efg") {
         show = (id === "tpIndexGrid" || id === "tpEfgSection" || sec.classList.contains("tp-bottom-grid"));
+      } else if (m === "journal") {
+        show = (id === "tpIndexGrid" || id === "tpJournalSection");
       }
       sec.style.display = show ? "" : "none";
     });
+    if (m === "journal" && typeof window.tpLoadJournalInit === "function") {
+      window.tpLoadJournalInit();
+    }
   };
 
   window.tpStartEfgScanner = function () {
@@ -3281,4 +3286,110 @@
 
   setTimeout(tpLoadEfgScanner, 2400);
   setInterval(function () { if (!document.hidden) tpLoadEfgScanner(); }, 30000);
+  window.tpLoadJournalInit = function () {
+    var sel = document.getElementById("tpJournalDateSelect");
+    var todayStr = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
+    fetch("/api/journal/list")
+      .then(function (r) { return r.json(); })
+      .then(function (lr) {
+        if (sel && lr && lr.ok && Array.isArray(lr.dates)) {
+          var cur = sel.value || "today";
+          var opts = ['<option value="today">Today (' + todayStr + " · Live)</option>"];
+          lr.dates.forEach(function (d) {
+            if (d.date !== todayStr) {
+              opts.push('<option value="' + esc(d.date) + '">' + esc(d.date) + " (₹" + Number(d.combined_pnl || 0).toFixed(0) + " · " + d.total_trades + " trades)</option>");
+            }
+          });
+          sel.innerHTML = opts.join("");
+          if (cur) sel.value = cur;
+          if (!sel.value) sel.value = "today";
+        }
+      })
+      .catch(function () {})
+      .finally(function () {
+        tpLoadJournalDate((sel && sel.value) || "today");
+      });
+  };
+
+  window.tpLoadJournalDate = function (dateStr) {
+    var statusEl = document.getElementById("tpJournalSaveStatus");
+    if (statusEl) statusEl.textContent = "Loading…";
+    fetch("/api/journal/" + encodeURIComponent(dateStr || "today"))
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (!res || !res.ok || !res.entry) {
+          if (statusEl) statusEl.textContent = (res && res.error) || "No journal data yet.";
+          return;
+        }
+        var entry = res.entry;
+        var cardsEl = document.getElementById("tpJournalSummaryCards");
+        if (cardsEl) {
+          var cCol = Number(entry.combined_pnl || 0) >= 0 ? "#10b981" : "#f43f5e";
+          var cards = ['<div class="tp-journal-card"><span>Combined Day P&amp;L</span>' +
+            '<strong style="color:' + cCol + ';">' + (Number(entry.combined_pnl || 0) >= 0 ? "+" : "") + "₹" + fmtNum(entry.combined_pnl || 0, 2) + "</strong>" +
+            "<small>" + (entry.total_trades || 0) + " trades · " + (entry.overall_win_rate || 0) + "% Win Rate</small></div>"];
+          (entry.accounts || []).forEach(function (a) {
+            var aCol = Number(a.day_pnl || 0) >= 0 ? "#10b981" : "#f43f5e";
+            cards.push('<div class="tp-journal-card"><span>' + esc(a.user_name || a.account_id || "Account") + "</span>" +
+              '<strong style="color:' + aCol + ';">' + (Number(a.day_pnl || 0) >= 0 ? "+" : "") + "₹" + fmtNum(a.day_pnl || 0, 2) + "</strong>" +
+              "<small>" + (a.wins || 0) + "W / " + (a.losses || 0) + "L (" + (a.win_rate || 0) + "%)</small></div>");
+          });
+          cardsEl.innerHTML = cards.join("");
+        }
+
+        var tbody = document.getElementById("tpJournalTradesBody");
+        if (tbody) {
+          var rows = [];
+          (entry.accounts || []).forEach(function (a) {
+            (a.trades || []).forEach(function (t) {
+              var pCol = Number(t.pnl || 0) >= 0 ? "#10b981" : "#f43f5e";
+              var sCol = t.side === "LONG" ? "#10b981" : "#f43f5e";
+              rows.push("<tr>" +
+                "<td>" + esc(a.user_name || a.account_id || "—") + "</td>" +
+                "<td><strong>" + esc(t.tradingsymbol || "—") + "</strong></td>" +
+                '<td><span style="color:' + sCol + ';font-weight:700;">' + esc(t.side || "—") + "</span></td>" +
+                "<td>" + fmtNum(t.qty || 0, 0) + "</td>" +
+                "<td>₹" + fmtNum(t.entry_price || 0, 2) + "</td>" +
+                "<td>₹" + fmtNum(t.exit_price || 0, 2) + "</td>" +
+                '<td style="font-weight:800;color:' + pCol + ';">' + (Number(t.pnl || 0) >= 0 ? "+" : "") + "₹" + fmtNum(t.pnl || 0, 2) + "</td>" +
+                '<td style="font-size:10px;">' + esc(t.entry_time || "—") + " → " + esc(t.exit_time || "—") + "</td>" +
+                "</tr>");
+            });
+          });
+          tbody.innerHTML = rows.length ? rows.join("") : '<tr><td colspan="8" class="muted-cell">No closed trades recorded for this date.</td></tr>';
+        }
+
+        var doneEl = document.getElementById("tpJournalWhatDone");
+        if (doneEl) doneEl.innerHTML = (entry.what_was_done || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("");
+        var nextEl = document.getElementById("tpJournalWhatNext");
+        if (nextEl) nextEl.innerHTML = (entry.what_to_do || []).map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("");
+        var notesEl = document.getElementById("tpJournalUserNotes");
+        if (notesEl) notesEl.value = entry.user_notes || "";
+        if (statusEl) statusEl.textContent = "Loaded " + (entry.date || dateStr) + (entry.updated_at ? " (updated " + entry.updated_at + ")" : "");
+      })
+      .catch(function (e) { if (statusEl) statusEl.textContent = "Error: " + e.message; });
+  };
+
+  window.tpSaveJournalEntry = function (pushGithub) {
+    var sel = document.getElementById("tpJournalDateSelect");
+    var dateStr = (sel && sel.value) || "today";
+    var notesEl = document.getElementById("tpJournalUserNotes");
+    var notes = notesEl ? notesEl.value : "";
+    var statusEl = document.getElementById("tpJournalSaveStatus");
+    if (statusEl) statusEl.textContent = pushGithub ? "Saving & pushing to GitHub…" : "Saving locally…";
+    fetch("/api/journal/save", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date: dateStr, user_notes: notes, push_github: !!pushGithub })
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (res && res.ok) {
+        var ghMsg = res.github ? (res.github.ok ? " · " + res.github.message : " · GitHub error: " + res.github.error) : "";
+        if (statusEl) statusEl.textContent = "✅ Saved " + res.entry.date + ghMsg;
+      } else {
+        if (statusEl) statusEl.textContent = "❌ " + ((res && res.error) || "Save failed");
+      }
+    }).catch(function (e) { if (statusEl) statusEl.textContent = "❌ " + e.message; });
+  };
+
+  setTimeout(function () { if (typeof window.tpLoadJournalInit === "function") window.tpLoadJournalInit(); }, 2200);
 })();

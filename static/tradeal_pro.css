@@ -323,6 +323,22 @@ body.tp-sidebar-collapsed .tp-side-mode { flex: none; width: 100%; }
 .tp-vm-pnl { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; padding: 3px 8px; border-radius: 7px; border: 1px solid var(--tp-border); background: rgba(15,23,42,.55); font-size: 9.5px; color: #94A3B8; }
 [data-theme="tradeal-light"] .tp-vm-pnl { background: #FFFFFF; color: #475569; }
 .tp-vm-pnl strong { font-family: var(--tp-mono); font-size: 10.5px; margin-left: 3px; }
+.tp-journal-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 8px; margin: 10px 0; }
+.tp-journal-card { padding: 9px 11px; border-radius: 9px; border: 1px solid var(--tp-border); background: rgba(15,23,42,.42); }
+[data-theme="tradeal-light"] .tp-journal-card { background: #F8FAFC; }
+.tp-journal-card span { display: block; font-size: 9px; font-weight: 700; color: #8EA2BE; text-transform: uppercase; }
+.tp-journal-card strong { display: block; font-family: var(--tp-mono); font-size: 15px; margin-top: 2px; }
+.tp-journal-card small { display: block; font-size: 9.5px; color: #94A3B8; margin-top: 2px; }
+.tp-journal-review-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+@media (max-width: 720px) { .tp-journal-review-grid { grid-template-columns: 1fr; } }
+.tp-journal-box { padding: 9px 11px; border-radius: 9px; border: 1px solid var(--tp-border); background: rgba(148,163,184,.04); }
+.tp-journal-box strong { display: block; font-size: 9.5px; margin-bottom: 5px; }
+.tp-journal-box ul { margin: 0; padding-left: 16px; font-size: 10.5px; line-height: 1.5; color: #CBD5E1; }
+[data-theme="tradeal-light"] .tp-journal-box ul { color: #334155; }
+.tp-journal-notes-wrap { display: flex; flex-direction: column; gap: 6px; }
+.tp-journal-notes-wrap label { font-size: 9.5px; font-weight: 800; color: #8EA2BE; }
+.tp-journal-notes-wrap textarea { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--tp-border); background: rgba(15,23,42,.5); color: #F1F5F9; font-size: 11px; resize: vertical; }
+[data-theme="tradeal-light"] .tp-journal-notes-wrap textarea { background: #FFFFFF; color: #0F172A; }
 .tp-timestamp { color: var(--tp-muted); font-size: 9.5px; font-family: var(--tp-mono); }
 .tp-ghost-btn {
   display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px;

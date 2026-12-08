@@ -133,6 +133,9 @@
         <button class="tp-nav-item" data-nav="efg" data-target="tpEfgSection">
           <svg class="icon"><use href="#i-strategy"></use></svg><span>E / F / G Scanner</span>
         </button>
+        <button class="tp-nav-item" data-nav="journal" data-target="tpJournalSection">
+          <svg class="icon"><use href="#i-portfolio"></use></svg><span>Journal &amp; P&amp;L</span>
+        </button>
       </nav>
 
       <div class="tp-upgrade">
@@ -183,6 +186,7 @@
         <button type="button" class="tp-pill-btn" data-view-mode="chain" onclick="tpSetViewMode('chain')">📊 Option Chain</button>
         <button type="button" class="tp-pill-btn" data-view-mode="toolkit" onclick="tpSetViewMode('toolkit')">◈ Toolkit</button>
         <button type="button" class="tp-pill-btn" data-view-mode="efg" onclick="tpSetViewMode('efg')">🔍 E/F/G Alerts</button>
+        <button type="button" class="tp-pill-btn" data-view-mode="journal" onclick="tpSetViewMode('journal')">📒 Journal &amp; P&amp;L</button>
         <a href="/classic" class="tp-pill-btn" style="text-decoration:none;">🖥️ Classic Desk</a>
         <div class="tp-vm-pnl" id="tpVmPnlStrip" title="Live combined Day P&amp;L and Open MTM">
           <span>Day P&amp;L <strong id="tpVmDayPnl">—</strong></span>
@@ -1104,6 +1108,61 @@
               <tr><td colspan="6" class="muted-cell">No E/F/G alerts yet. Start scanner or wait for live signals.</td></tr>
             </tbody>
           </table>
+        </div>
+      </section>
+
+      <!-- Daily P&L & Trade Journal -->
+      <section class="tp-card" id="tpJournalSection" style="margin-bottom:12px;">
+        <header class="tp-card-head" style="flex-wrap:wrap;gap:8px;">
+          <div class="tp-card-title">
+            <span class="tp-title-icon tp-title-purple">📓</span>
+            <div>
+              <h2>Daily P&amp;L, Trade Journal &amp; Review</h2>
+              <p>Combined &amp; per-account realized P&amp;L, closed trades, lessons &amp; EOD GitHub sync (15:30 IST)</p>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <select id="tpJournalDateSelect" class="tp-select-sm" onchange="tpLoadJournalDate(this.value)" style="padding:5px 9px;border-radius:7px;border:1px solid var(--tp-border);background:var(--tp-card-2);color:var(--tp-text-2);font-size:11px;font-weight:700;">
+              <option value="today">Today (Live)</option>
+            </select>
+            <button type="button" class="tp-btn-xs" onclick="tpLoadJournalInit()">🔄 Refresh</button>
+          </div>
+        </header>
+
+        <div id="tpJournalSummaryCards" class="tp-journal-cards"></div>
+
+        <div class="tp-table-wrap" style="max-height:240px;overflow-y:auto;margin-bottom:10px;">
+          <table class="tp-mini-table">
+            <thead>
+              <tr><th>Account</th><th>Symbol</th><th>Side</th><th>Qty</th><th>Entry</th><th>Exit</th><th>P&amp;L</th><th>Entry → Exit Time</th></tr>
+            </thead>
+            <tbody id="tpJournalTradesBody">
+              <tr><td colspan="8" class="muted-cell">Loading today's trades &amp; P&amp;L…</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="tp-journal-review-grid">
+          <div class="tp-journal-box">
+            <strong style="color:#10b981;">✅ WHAT WAS DONE</strong>
+            <ul id="tpJournalWhatDone"></ul>
+          </div>
+          <div class="tp-journal-box">
+            <strong style="color:#facc15;">🎯 WHAT TO DO NEXT</strong>
+            <ul id="tpJournalWhatNext"></ul>
+          </div>
+        </div>
+
+        <div class="tp-journal-notes-wrap">
+          <label for="tpJournalUserNotes">📝 PERSONAL ENTRY / LESSON NOTES</label>
+          <textarea id="tpJournalUserNotes" rows="2" placeholder="Write what worked, mistakes avoided, or rules for tomorrow..."></textarea>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span id="tpJournalSaveStatus" style="font-size:10px;color:var(--tp-muted);"></span>
+            <div style="display:flex;gap:8px;">
+              <button type="button" class="tp-ghost-btn" onclick="tpSaveJournalEntry(false)">💾 Save Locally</button>
+              <button type="button" class="tp-primary-btn" onclick="tpSaveJournalEntry(true)">🚀 Save &amp; Push to GitHub</button>
+            </div>
+          </div>
         </div>
       </section>
 
