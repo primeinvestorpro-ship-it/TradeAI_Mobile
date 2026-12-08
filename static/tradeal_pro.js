@@ -3180,6 +3180,8 @@
         show = (id === "tpIndexGrid" || id === "tpGuardianSection" || id === "multi-account" || id === "tpEfgSection");
       } else if (m === "chain") {
         show = (id === "tpIndexGrid" || id === "option-chain" || sec.classList.contains("tp-metric-grid") || sec.classList.contains("tp-analytics-row"));
+      } else if (m === "toolkit") {
+        show = (id === "tpIndexGrid" || id === "trader-toolkit" || !!sec.querySelector("#trader-toolkit"));
       } else if (m === "efg") {
         show = (id === "tpIndexGrid" || id === "tpEfgSection" || sec.classList.contains("tp-bottom-grid"));
       }

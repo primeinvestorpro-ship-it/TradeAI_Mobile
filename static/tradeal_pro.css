@@ -311,6 +311,15 @@ body.tp-sidebar-collapsed .tp-side-mode { flex: none; width: 100%; }
 .tp-page-head h1 { margin: 0; font-size: 19px; line-height: 1.1; font-weight: 800; letter-spacing: -.03em; }
 .tp-page-head p { margin: 3px 0 0; color: var(--tp-muted); font-size: 10px; font-weight: 500; }
 .tp-page-head-actions { display: flex; align-items: center; gap: 10px; }
+.tp-view-mode-bar {
+  position: sticky; top: calc(var(--tp-header-h) + 6px); z-index: 30;
+  display: flex; align-items: center; gap: 6px; flex-wrap: wrap;
+  margin: 0 0 10px; padding: 6px 10px;
+  border-radius: 9px; border: 1px solid var(--tp-border);
+  background: rgba(11, 19, 34, 0.90); backdrop-filter: blur(12px);
+}
+[data-theme="tradeal-light"] .tp-view-mode-bar { background: rgba(248, 250, 252, 0.92); }
+.tp-view-mode-lbl { font-size: 9px; font-weight: 800; color: #8EA2BE; text-transform: uppercase; letter-spacing: .04em; margin-right: 2px; }
 .tp-timestamp { color: var(--tp-muted); font-size: 9.5px; font-family: var(--tp-mono); }
 .tp-ghost-btn {
   display: inline-flex; align-items: center; gap: 5px; height: 28px; padding: 0 10px;
