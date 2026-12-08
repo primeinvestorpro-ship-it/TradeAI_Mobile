@@ -617,6 +617,8 @@
               <button type="button" class="tp-tf" data-ttk-interval="60minute" data-ttk-days="20">1h</button>
               <button type="button" class="tp-tf" data-ttk-interval="day" data-ttk-days="120">1D</button>
             </div>
+            <button type="button" class="tp-btn-xs" id="ttkPopupToggleBtn" title="Toggle auto-popup on CALL / PUT / NEUTRAL signal">🔔 Popup: ON</button>
+            <button type="button" class="tp-btn-xs" id="ttkShowSignalBtn" title="Show current signal guide popup">Signal Guide</button>
             <button type="button" class="tp-ghost-btn ttk-refresh" id="ttkRefresh" title="Reload toolkit analysis">
               <svg class="icon"><use href="#i-refresh"></use></svg>
             </button>
@@ -653,6 +655,19 @@
                   <span>Confidence <strong id="ttkConfidence">—</strong></span>
                   <span id="ttkFreshnessInline">—</span>
                 </div>
+              </div>
+            </div>
+
+            <div class="ttk-action-guide neutral" id="ttkActionGuide">
+              <div class="ttk-guide-head">
+                <span class="ttk-guide-badge" id="ttkGuideBadge">⏳ ANALYZING</span>
+                <strong id="ttkGuideAction">Waiting for live candles…</strong>
+              </div>
+              <div class="ttk-guide-grid">
+                <div><span>Where to Enter</span><strong id="ttkGuideWhere">—</strong></div>
+                <div><span>Stop Loss (SL)</span><strong id="ttkGuideSl">—</strong></div>
+                <div><span>Target</span><strong id="ttkGuideTarget">—</strong></div>
+                <div><span>Why</span><strong id="ttkGuideWhy">—</strong></div>
               </div>
             </div>
 
@@ -1152,6 +1167,33 @@
       </section>
     </div>
   </aside>
+
+  <!-- Trader Toolkit Signal Auto-Popup (CALL / PUT / NEUTRAL) -->
+  <div class="tp-modal hidden" id="ttkSignalPopup" role="alertdialog" aria-modal="true" aria-label="Option Signal Alert">
+    <div class="tp-modal-box ttk-sig-popup neutral" id="ttkSigPopupBox">
+      <div class="tp-alarm-head">
+        <div class="tp-alarm-title">
+          <span id="ttkSigPopupIcon" style="font-size:24px;">📊</span>
+          <div>
+            <h3 id="ttkSigPopupTitle">OPTION SIGNAL</h3>
+            <p id="ttkSigPopupSub">NIFTY · 5m</p>
+          </div>
+        </div>
+        <button type="button" class="tp-ghost-btn" id="ttkSigDismissBtn">✕ Dismiss</button>
+      </div>
+      <div class="ttk-sig-action-banner" id="ttkSigPopupAction">—</div>
+      <div class="ttk-guide-grid">
+        <div><span>Where to Enter</span><strong id="ttkSigPopupWhere">—</strong></div>
+        <div><span>Stop Loss (SL)</span><strong id="ttkSigPopupSl">—</strong></div>
+        <div><span>Target</span><strong id="ttkSigPopupTarget">—</strong></div>
+      </div>
+      <div class="ttk-sig-why" id="ttkSigPopupWhy"></div>
+      <div class="tp-alarm-foot">
+        <span style="font-size:10px;color:#94a3b8;">Educational SMC + Trend guide · always verify risk &amp; SL</span>
+        <button type="button" class="tp-primary-btn" id="ttkSigAckBtn">Acknowledge</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Fire-Alarm Market Regime Risk Auto-Popup -->
   <div class="tp-modal hidden" id="tpRegimeAlarmPopup" role="alertdialog" aria-modal="true" aria-label="Market Risk Alarm">

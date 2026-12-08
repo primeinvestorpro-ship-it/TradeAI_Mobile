@@ -573,6 +573,141 @@
     STATE.chartKey = "";
   }
 
+  var _lastSignal = null;
+  var _lastAckSigKey = "";
+  var _autoPopupEnabled = true;
+
+  function fmtLvl(v) {
+    var n = num(v);
+    return n === null ? "—" : n.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  }
+
+  function approxStrike(spot, ticker) {
+    var n = num(spot);
+    if (!n) return "";
+    var step = (ticker === "BANKNIFTY" || ticker === "SENSEX") ? 100 : (n > 2000 ? 50 : 20);
+    return Math.round(n / step) * step;
+  }
+
+  function deriveOptionSignal(data) {
+    var c = data.confluence || {};
+    var t = data.trend || {};
+    var s = data.structure || {};
+    var obs = data.order_blocks || {};
+    var liq = data.liquidity || {};
+    var lv = data.levels || {};
+    var mtf = data.mtf || {};
+    var spot = num((data.last_candle || {}).close);
+    var sup = num(lv.support);
+    var res = num(lv.resistance);
+    var net = num(c.net_score) || 0;
+    var bull = num(c.bull_score) || 0;
+    var bear = num(c.bear_score) || 0;
+    var ticker = (data.ticker || STATE.ticker || "NIFTY").toUpperCase();
+    var atm = approxStrike(spot, ticker);
+
+    var bullOb = (obs.active_bullish || [])[0];
+    var bearOb = (obs.active_bearish || [])[0];
+    var sweep = (liq.sweeps || [])[0];
+    var mtfAlignedBull = (mtf.dominant === "Bullish") || ((num(mtf.alignment_score) || 0) >= 50);
+    var mtfAlignedBear = (mtf.dominant === "Bearish") || ((num(mtf.alignment_score) || 0) <= -50);
+
+    var isCall = (c.verdict === "Bullish") || (net >= 3.5 && t.direction === "bullish" && s.trend === "bullish" && bear <= bull * 0.45);
+    var isPut = (c.verdict === "Bearish") || (net <= -3.5 && t.direction === "bearish" && s.trend === "bearish" && bull <= bear * 0.45);
+
+    var why = [];
+    if (t.label && t.label !== "Neutral") why.push("Trend: " + t.label + (t.momentum ? " (" + t.momentum + ")" : ""));
+    if (s.summary) why.push("Structure: " + s.summary);
+    if (bullOb) why.push("Bullish Order Block zone: " + fmtLvl(bullOb.bottom) + "–" + fmtLvl(bullOb.top));
+    if (bearOb) why.push("Bearish Order Block zone: " + fmtLvl(bearOb.bottom) + "–" + fmtLvl(bearOb.top));
+    if (sweep) why.push("Liquidity: " + (sweep.direction === "bullish" ? "Swept sell-side stops (bullish reclaim)" : "Swept buy-side stops (bearish rejection)"));
+    if (mtf.dominant) why.push("Multi-Timeframe: " + mtf.dominant + " (alignment " + (mtf.alignment_score || 0) + ")");
+
+    if (isCall) {
+      var callEntry = bullOb ? ("Pullback to " + fmtLvl(bullOb.top) + " or above " + fmtLvl(spot)) : (sup ? ("Near Support " + fmtLvl(sup) + " / above " + fmtLvl(spot)) : ("Above " + fmtLvl(spot)));
+      var callSl = bullOb ? fmtLvl(bullOb.bottom) : (sup ? fmtLvl(sup * 0.998) : "Below recent swing low");
+      var callTgt = res ? fmtLvl(res) : (spot ? fmtLvl(spot * 1.005) : "Next resistance");
+      if (mtfAlignedBull && why.indexOf("All higher timeframes aligned Bullish") === -1) why.push("Higher timeframes confirm upside bias");
+      return {
+        kind: "CALL",
+        cls: "call",
+        icon: "🟢",
+        badge: "🟢 BUY CALL (CE)",
+        action: "BUY " + (atm ? atm.toLocaleString("en-IN") + " CE" : "ATM CALL (CE)") + " — Bullish setup",
+        where: callEntry,
+        sl: callSl + " (exit if 5m candle closes below)",
+        target: callTgt,
+        why: why.length ? why : ["Bullish trend, market structure, and SMC confluence aligned."]
+      };
+    }
+
+    if (isPut) {
+      var putEntry = bearOb ? ("Bounce to " + fmtLvl(bearOb.bottom) + " or below " + fmtLvl(spot)) : (res ? ("Near Resistance " + fmtLvl(res) + " / below " + fmtLvl(spot)) : ("Below " + fmtLvl(spot)));
+      var putSl = bearOb ? fmtLvl(bearOb.top) : (res ? fmtLvl(res * 1.002) : "Above recent swing high");
+      var putTgt = sup ? fmtLvl(sup) : (spot ? fmtLvl(spot * 0.995) : "Next support");
+      if (mtfAlignedBear) why.push("Higher timeframes confirm downside bias");
+      return {
+        kind: "PUT",
+        cls: "put",
+        icon: "🔴",
+        badge: "🔴 BUY PUT (PE)",
+        action: "BUY " + (atm ? atm.toLocaleString("en-IN") + " PE" : "ATM PUT (PE)") + " — Bearish setup",
+        where: putEntry,
+        sl: putSl + " (exit if 5m candle closes above)",
+        target: putTgt,
+        why: why.length ? why : ["Bearish trend, market structure, and SMC confluence aligned."]
+      };
+    }
+
+    why.unshift("Confluence Net is " + (net >= 0 ? "+" : "") + net + " (below breakout threshold) — price is between S & R.");
+    return {
+      kind: "NEUTRAL",
+      cls: "neutral",
+      icon: "🟡",
+      badge: "🟡 NEUTRAL — WAIT / RANGE",
+      action: "WAIT for Breakout (or sell Iron Condor / Strangle between S & R)",
+      where: "Buy CALL only above " + fmtLvl(res) + " · Buy PUT only below " + fmtLvl(sup),
+      sl: "Keep strict SL inside range (" + fmtLvl(sup) + " – " + fmtLvl(res) + ")",
+      target: "Range play: " + fmtLvl(sup) + " ↔ " + fmtLvl(res),
+      why: why
+    };
+  }
+
+  function showSignalPopup(sig, forceOpen) {
+    if (!sig) return;
+    var key = (STATE.ticker || "") + "|" + (STATE.interval || "") + "|" + sig.kind;
+    if (!forceOpen && (!_autoPopupEnabled || _lastAckSigKey === key)) return;
+    var modal = $("#ttkSignalPopup");
+    var box = $("#ttkSigPopupBox");
+    if (!modal || !box) return;
+    modal.dataset.sigKey = key;
+    box.className = "tp-modal-box ttk-sig-popup " + sig.cls;
+    setText("ttkSigPopupIcon", sig.icon);
+    setText("ttkSigPopupTitle", sig.badge);
+    setText("ttkSigPopupSub", (STATE.ticker || "NIFTY") + " · " + ({ "5minute": "5m", "15minute": "15m", "60minute": "1h", "day": "1D" }[STATE.interval] || STATE.interval));
+    setText("ttkSigPopupAction", sig.action);
+    setText("ttkSigPopupWhere", sig.where);
+    setText("ttkSigPopupSl", sig.sl);
+    setText("ttkSigPopupTarget", sig.target);
+    var whyEl = $("#ttkSigPopupWhy");
+    if (whyEl) whyEl.innerHTML = sig.why.map(function (w) { return "<div>• " + esc(w) + "</div>"; }).join("");
+    modal.classList.remove("hidden");
+  }
+
+  function renderActionGuide(data) {
+    var sig = deriveOptionSignal(data);
+    _lastSignal = sig;
+    var card = $("#ttkActionGuide");
+    if (card) card.className = "ttk-action-guide " + sig.cls;
+    setText("ttkGuideBadge", sig.badge);
+    setText("ttkGuideAction", sig.action);
+    setText("ttkGuideWhere", sig.where);
+    setText("ttkGuideSl", sig.sl);
+    setText("ttkGuideTarget", sig.target);
+    setText("ttkGuideWhy", sig.why.slice(0, 2).join(" · "));
+    showSignalPopup(sig, false);
+  }
+
   function render(data) {
     STATE.data = data;
     setStatus(data);
@@ -600,6 +735,7 @@
     var empty = $("#ttkChartEmpty");
     if (empty) empty.classList.add("hidden");
     renderVerdict(data);
+    renderActionGuide(data);
     renderTiles(data);
     renderMtf(data);
     renderEvidence(data);
@@ -666,6 +802,24 @@
     });
     var refresh = $("#ttkRefresh");
     if (refresh) refresh.addEventListener("click", function () { load(true); });
+    var popToggle = $("#ttkPopupToggleBtn");
+    if (popToggle) {
+      popToggle.addEventListener("click", function () {
+        _autoPopupEnabled = !_autoPopupEnabled;
+        popToggle.textContent = _autoPopupEnabled ? "🔔 Popup: ON" : "🔕 Popup: OFF";
+      });
+    }
+    var showSig = $("#ttkShowSignalBtn");
+    if (showSig) showSig.addEventListener("click", function () { if (_lastSignal) showSignalPopup(_lastSignal, true); });
+    function closeSigPopup() {
+      var m = $("#ttkSignalPopup");
+      if (!m) return;
+      _lastAckSigKey = m.dataset.sigKey || _lastAckSigKey;
+      m.classList.add("hidden");
+    }
+    var sigDis = $("#ttkSigDismissBtn"), sigAck = $("#ttkSigAckBtn");
+    if (sigDis) sigDis.addEventListener("click", closeSigPopup);
+    if (sigAck) sigAck.addEventListener("click", closeSigPopup);
     $$("#ttkLegend .ttk-toggle").forEach(function (b) {
       b.addEventListener("click", function () {
         var key = b.getAttribute("data-ttk-overlay");
