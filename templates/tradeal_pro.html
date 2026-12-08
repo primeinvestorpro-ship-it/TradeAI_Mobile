@@ -617,7 +617,8 @@
               <button type="button" class="tp-tf" data-ttk-interval="60minute" data-ttk-days="20">1h</button>
               <button type="button" class="tp-tf" data-ttk-interval="day" data-ttk-days="120">1D</button>
             </div>
-            <button type="button" class="tp-btn-xs" id="ttkPopupToggleBtn" title="Toggle auto-popup on CALL / PUT / NEUTRAL signal">🔔 Popup: ON</button>
+            <button type="button" class="tp-btn-xs" id="ttkPopupToggleBtn" title="Toggle auto-popup on CALL / PUT / NEUTRAL or strike change">🔔 Popup: ON</button>
+            <button type="button" class="tp-btn-xs" id="ttkVoiceToggleBtn" title="Toggle voice &amp; sound alert on signal">🔊 Voice: ON</button>
             <button type="button" class="tp-btn-xs" id="ttkShowSignalBtn" title="Show current signal guide popup">Signal Guide</button>
             <button type="button" class="tp-ghost-btn ttk-refresh" id="ttkRefresh" title="Reload toolkit analysis">
               <svg class="icon"><use href="#i-refresh"></use></svg>
@@ -1190,7 +1191,10 @@
       <div class="ttk-sig-why" id="ttkSigPopupWhy"></div>
       <div class="tp-alarm-foot">
         <span style="font-size:10px;color:#94a3b8;">Educational SMC + Trend guide · always verify risk &amp; SL</span>
-        <button type="button" class="tp-primary-btn" id="ttkSigAckBtn">Acknowledge</button>
+        <div style="display:flex;gap:6px;">
+          <button type="button" class="tp-ghost-btn" id="ttkSigTgBtn">Send to Telegram</button>
+          <button type="button" class="tp-primary-btn" id="ttkSigAckBtn">Acknowledge</button>
+        </div>
       </div>
     </div>
   </div>

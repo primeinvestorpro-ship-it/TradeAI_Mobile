@@ -575,7 +575,96 @@
 
   var _lastSignal = null;
   var _lastAckSigKey = "";
+  var _lastSoundSigKey = "";
+  var _lastTgSigKey = "";
   var _autoPopupEnabled = true;
+  var _voiceEnabled = true;
+  var _audioUnlocked = false;
+
+  function unlockAudio() {
+    if (_audioUnlocked) return;
+    _audioUnlocked = true;
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx) {
+        var ctx = new AudioCtx();
+        if (ctx.state === "suspended") ctx.resume();
+      }
+    } catch (e) {}
+  }
+
+  function playSignalChime(kind) {
+    try {
+      var AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      var ctx = new AudioCtx();
+      if (ctx.state === "suspended") ctx.resume();
+      var freqs = kind === "CALL" ? [587.33, 783.99, 987.77] : (kind === "PUT" ? [659.25, 493.88, 392.00] : [523.25, 523.25]);
+      freqs.forEach(function (freq, idx) {
+        var osc = ctx.createOscillator();
+        var gain = ctx.createGain();
+        osc.type = "triangle";
+        var t0 = ctx.currentTime + idx * 0.14;
+        osc.frequency.setValueAtTime(freq, t0);
+        gain.gain.setValueAtTime(0.11, t0);
+        gain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.18);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.19);
+      });
+    } catch (e) {}
+  }
+
+  function speakSignal(sig) {
+    if (!_voiceEnabled || !sig) return;
+    playSignalChime(sig.kind);
+    try {
+      if (!("speechSynthesis" in window)) return;
+      window.speechSynthesis.cancel();
+      var tfMap = { "5minute": "5 minute", "15minute": "15 minute", "60minute": "1 hour", "day": "daily" };
+      var tfText = tfMap[STATE.interval] || STATE.interval;
+      var ticker = (STATE.ticker || "NIFTY").toUpperCase();
+      var strikeSpoken = sig.strike ? (" " + sig.strike + " " + (sig.kind === "CALL" ? "Call" : sig.kind === "PUT" ? "Put" : "")) : "";
+      var spoken = sig.kind === "NEUTRAL"
+        ? (ticker + " " + tfText + " signal is Neutral. Wait for breakout.")
+        : (ticker + " " + tfText + " signal: Buy" + strikeSpoken + ". Stop loss " + String(sig.sl || "").split("(")[0].trim() + ". Target " + String(sig.target || "") + ".");
+      var u = new SpeechSynthesisUtterance(spoken);
+      u.rate = 1.02;
+      u.pitch = 1.0;
+      u.volume = 1.0;
+      window.speechSynthesis.speak(u);
+    } catch (e) {}
+  }
+
+  function sendSignalToTelegram(sig, manual) {
+    if (!sig) return;
+    var key = (STATE.ticker || "") + "|" + (STATE.interval || "") + "|" + sig.kind + "|" + (sig.strike || "");
+    if (!manual && _lastTgSigKey === key) return;
+    _lastTgSigKey = key;
+    fetch("/api/pro/toolkit/notify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        ticker: STATE.ticker || "NIFTY",
+        interval: STATE.interval || "5minute",
+        kind: sig.kind,
+        strike: sig.strike || "",
+        action: sig.action,
+        where: sig.where,
+        sl: sig.sl,
+        target: sig.target,
+        why: sig.why || []
+      })
+    }).then(function (r) { return r.json(); }).then(function (res) {
+      if (manual) {
+        var st = $("#ttkSigPopupSub");
+        if (st && res) {
+          st.textContent = (res.ok && res.sent) ? "✓ Sent to Telegram!" : ("Telegram: " + (res.reason || res.error || "Skipped"));
+        }
+      }
+    }).catch(function () {});
+  }
 
   function fmtLvl(v) {
     var n = num(v);
@@ -630,6 +719,7 @@
       if (mtfAlignedBull && why.indexOf("All higher timeframes aligned Bullish") === -1) why.push("Higher timeframes confirm upside bias");
       return {
         kind: "CALL",
+        strike: atm ? String(atm) : "",
         cls: "call",
         icon: "🟢",
         badge: "🟢 BUY CALL (CE)",
@@ -648,6 +738,7 @@
       if (mtfAlignedBear) why.push("Higher timeframes confirm downside bias");
       return {
         kind: "PUT",
+        strike: atm ? String(atm) : "",
         cls: "put",
         icon: "🔴",
         badge: "🔴 BUY PUT (PE)",
@@ -662,6 +753,7 @@
     why.unshift("Confluence Net is " + (net >= 0 ? "+" : "") + net + " (below breakout threshold) — price is between S & R.");
     return {
       kind: "NEUTRAL",
+      strike: atm ? String(atm) : "",
       cls: "neutral",
       icon: "🟡",
       badge: "🟡 NEUTRAL — WAIT / RANGE",
@@ -675,7 +767,11 @@
 
   function showSignalPopup(sig, forceOpen) {
     if (!sig) return;
-    var key = (STATE.ticker || "") + "|" + (STATE.interval || "") + "|" + sig.kind;
+    var key = (STATE.ticker || "") + "|" + (STATE.interval || "") + "|" + sig.kind + "|" + (sig.strike || "");
+    if (!forceOpen && _lastSoundSigKey !== key) {
+      _lastSoundSigKey = key;
+      speakSignal(sig);
+    }
     if (!forceOpen && (!_autoPopupEnabled || _lastAckSigKey === key)) return;
     var modal = $("#ttkSignalPopup");
     var box = $("#ttkSigPopupBox");
@@ -692,6 +788,7 @@
     var whyEl = $("#ttkSigPopupWhy");
     if (whyEl) whyEl.innerHTML = sig.why.map(function (w) { return "<div>• " + esc(w) + "</div>"; }).join("");
     modal.classList.remove("hidden");
+    if (forceOpen) speakSignal(sig);
   }
 
   function renderActionGuide(data) {
@@ -706,6 +803,7 @@
     setText("ttkGuideTarget", sig.target);
     setText("ttkGuideWhy", sig.why.slice(0, 2).join(" · "));
     showSignalPopup(sig, false);
+    sendSignalToTelegram(sig, false);
   }
 
   function render(data) {
@@ -802,6 +900,7 @@
     });
     var refresh = $("#ttkRefresh");
     if (refresh) refresh.addEventListener("click", function () { load(true); });
+    document.addEventListener("click", unlockAudio, { once: true });
     var popToggle = $("#ttkPopupToggleBtn");
     if (popToggle) {
       popToggle.addEventListener("click", function () {
@@ -809,6 +908,16 @@
         popToggle.textContent = _autoPopupEnabled ? "🔔 Popup: ON" : "🔕 Popup: OFF";
       });
     }
+    var voiceToggle = $("#ttkVoiceToggleBtn");
+    if (voiceToggle) {
+      voiceToggle.addEventListener("click", function () {
+        _voiceEnabled = !_voiceEnabled;
+        voiceToggle.textContent = _voiceEnabled ? "🔊 Voice: ON" : "🔇 Voice: OFF";
+        if (_voiceEnabled && _lastSignal) speakSignal(_lastSignal);
+      });
+    }
+    var sigTgBtn = $("#ttkSigTgBtn");
+    if (sigTgBtn) sigTgBtn.addEventListener("click", function () { if (_lastSignal) sendSignalToTelegram(_lastSignal, true); });
     var showSig = $("#ttkShowSignalBtn");
     if (showSig) showSig.addEventListener("click", function () { if (_lastSignal) showSignalPopup(_lastSignal, true); });
     function closeSigPopup() {

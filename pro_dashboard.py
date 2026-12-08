@@ -1299,6 +1299,45 @@ def alerts():
     return jsonify(_alerts_snapshot(ticker, thresholds or _load_pro_settings()["thresholds"], force=force))
 
 
+@pro_bp.post("/api/pro/toolkit/notify")
+def toolkit_notify():
+    data = request.get_json(force=True, silent=True) or {}
+    ticker = str(data.get("ticker") or "NIFTY").strip().upper()
+    interval = str(data.get("interval") or "5minute").strip()
+    kind = str(data.get("kind") or "NEUTRAL").strip().upper()
+    strike = str(data.get("strike") or "").strip()
+    action = str(data.get("action") or "").strip()
+    where = str(data.get("where") or "").strip()
+    sl = str(data.get("sl") or "").strip()
+    target = str(data.get("target") or "").strip()
+    why = data.get("why") or []
+    if isinstance(why, str):
+        why = [why]
+
+    ctx = _ctx()
+    notifier = ctx.get("notifier")
+    if notifier is None:
+        return jsonify({"ok": False, "error": "Notifier unavailable"}), 400
+    cfg = notifier.get_config()
+    if not cfg.get("enabled") or not cfg.get("api_key") or not cfg.get("phone"):
+        return jsonify({"ok": False, "sent": False, "reason": "Telegram not configured/enabled"})
+
+    icon = "🟢" if kind == "CALL" else ("🔴" if kind == "PUT" else "🟡")
+    lines = [
+        f"{icon} *Toolkit Signal: {ticker} ({interval}) — {kind}*",
+        f"*Action:* {action}" if action else "",
+        f"*Where:* {where}" if where else "",
+        f"*SL:* {sl}" if sl else "",
+        f"*Target:* {target}" if target else "",
+    ]
+    for w in why[:4]:
+        lines.append(f"• {w}")
+    msg = "\n".join(x for x in lines if x)
+    dedup_key = f"ttk:{ticker}:{interval}:{kind}:{strike}"
+    queued = notifier.enqueue("pro_alert", msg, dedup_key=dedup_key, cooldown_sec=120.0)
+    return jsonify({"ok": True, "sent": bool(queued)})
+
+
 @pro_bp.get("/api/pro/chart")
 def chart():
     ticker = (request.args.get("ticker") or _settings().get("ticker") or "NIFTY").strip().upper()
