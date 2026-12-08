@@ -2492,13 +2492,36 @@ def openwa_connect_route():
         sess_id = (found or {}).get("id") or (found or {}).get("sessionId") or sess_name
         status = str((found or {}).get("status") or "CREATED").upper()
         if status in ("CREATED", "DISCONNECTED", "STOPPED", "FAILED"):
-            _req.post(f"{base_url}/api/sessions/{sess_id}/start", headers=headers, timeout=8)
+            try:
+                _req.post(f"{base_url}/api/sessions/{sess_id}/start", headers=headers, timeout=25)
+            except _req.ReadTimeout:
+                pass
             status = "INITIALIZING"
         qr_data = None
-        q_resp = _req.get(f"{base_url}/api/sessions/{sess_id}/qr", headers=headers, timeout=6)
-        if q_resp.ok:
-            qj = q_resp.json() if "json" in (q_resp.headers.get("content-type") or "") else {}
-            qr_data = qj.get("qr") or qj.get("dataUrl") or qj.get("data") or (qj if isinstance(qj, str) else None)
+        for _ in range(5):
+            try:
+                s_check = _req.get(f"{base_url}/api/sessions/{sess_id}", headers=headers, timeout=6)
+                if s_check.ok:
+                    sj = s_check.json()
+                    if isinstance(sj, dict) and "data" in sj:
+                        sj = sj["data"]
+                    status = str((sj or {}).get("status") or status).upper()
+                q_resp = _req.get(f"{base_url}/api/sessions/{sess_id}/qr", headers=headers, timeout=6)
+                if q_resp.ok:
+                    ctype = (q_resp.headers.get("content-type") or "").lower()
+                    if "image/" in ctype:
+                        import base64
+                        qr_data = f"data:{ctype.split(';')[0]};base64," + base64.b64encode(q_resp.content).decode("ascii")
+                    elif "json" in ctype:
+                        qj = q_resp.json()
+                        if isinstance(qj, dict) and "data" in qj and isinstance(qj["data"], dict):
+                            qj = qj["data"]
+                        qr_data = qj.get("qr") or qj.get("dataUrl") or qj.get("qrCode") or (qj.get("data") if isinstance(qj.get("data"), str) else None)
+                    if qr_data or status == "READY":
+                        break
+            except Exception:
+                pass
+            time.sleep(2)
         WHATSAPP_NOTIFIER.update_config({
             "openwa_url": base_url,
             "openwa_key": api_key,
