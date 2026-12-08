@@ -1963,7 +1963,19 @@
     } catch (e) {}
   }
 
+  function isIstAlertWindowOpen() {
+    try {
+      var now = new Date();
+      var ist = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      var day = ist.getDay();
+      if (day === 0 || day === 6) return false;
+      var mins = ist.getHours() * 60 + ist.getMinutes();
+      return mins >= (9 * 60) && mins <= (15 * 60 + 45);
+    } catch (e) { return true; }
+  }
+
   function tpTriggerRegimeAlarm(regime, ticker) {
+    if (!isIstAlertWindowOpen()) return;
     if (!regime || (!regime.is_high_volatility && !regime.is_range_bound)) return;
     var key = ticker + "|" + !!regime.is_high_volatility + "|" + !!regime.is_range_bound + "|" + !!regime.is_expiry_day;
     if (_tpLastAckRegimeKey === key) return;
@@ -2368,10 +2380,77 @@
           if (tok) tok.value = c.api_key || "";
           if (cid) cid.value = c.phone || "";
           if (st) st.textContent = "Provider: " + (c.provider || "telegram") + " · Sent: " + (res.sent_count || 0) + (res.last_error ? " · Error: " + res.last_error : "");
+          if ($("#modalWaEnabled")) $("#modalWaEnabled").checked = !!c.openwa_enabled;
+          if ($("#modalWaPhone")) $("#modalWaPhone").value = c.openwa_phone || "916302033569";
+          if ($("#modalWaUrl")) $("#modalWaUrl").value = c.openwa_url || "http://127.0.0.1:2785";
+          if ($("#modalWaKey")) $("#modalWaKey").value = c.openwa_key || "";
         }
       });
       $("#tpAlertsModal").classList.remove("hidden");
       $("#tpOverlay").classList.remove("hidden");
+    });
+    var waGen = $("#modalWaGenKeyBtn");
+    if (waGen) waGen.addEventListener("click", function () {
+      var phone = ($("#modalWaPhone") && $("#modalWaPhone").value || "916302033569").trim();
+      var url = ($("#modalWaUrl") && $("#modalWaUrl").value || "http://127.0.0.1:2785").trim();
+      api("/api/alerts/openwa/generate-key", { method: "POST", body: { phone: phone, openwa_url: url } }).then(function (res) {
+        if (res && res.ok) {
+          if ($("#modalWaKey")) $("#modalWaKey").value = res.api_key;
+          if ($("#modalWaPhone")) $("#modalWaPhone").value = res.phone;
+          setText("modalWaStatus", "✅ Generated OpenWA key for " + res.chat_id + " (" + res.session_name + ")");
+        } else {
+          setText("modalWaStatus", "❌ " + ((res && res.error) || "Key generation failed"));
+        }
+      });
+    });
+    var waConn = $("#modalWaConnectBtn");
+    if (waConn) waConn.addEventListener("click", function () {
+      var payload = {
+        phone: ($("#modalWaPhone") && $("#modalWaPhone").value || "916302033569").trim(),
+        openwa_url: ($("#modalWaUrl") && $("#modalWaUrl").value || "http://127.0.0.1:2785").trim(),
+        openwa_key: ($("#modalWaKey") && $("#modalWaKey").value || "").trim()
+      };
+      setText("modalWaStatus", "Connecting to OpenWA session…");
+      api("/api/alerts/openwa/connect", { method: "POST", body: payload }).then(function (res) {
+        var qrWrap = $("#modalWaQrWrap"), qrImg = $("#modalWaQrImg");
+        if (res && res.ok) {
+          setText("modalWaStatus", "✅ Session " + res.session_id + " status: " + res.status);
+          if (res.qr && qrWrap && qrImg) {
+            qrImg.src = res.qr;
+            qrWrap.classList.remove("hidden");
+          } else if (qrWrap) {
+            qrWrap.classList.add("hidden");
+          }
+        } else {
+          if (qrWrap) qrWrap.classList.add("hidden");
+          var extra = (res && res.docker_cmd) ? (" | Run on VM: " + res.docker_cmd) : "";
+          setText("modalWaStatus", "❌ " + ((res && res.error) || "Connect failed") + extra);
+        }
+      });
+    });
+    var waSave = $("#modalWaSaveBtn");
+    if (waSave) waSave.addEventListener("click", function () {
+      var payload = {
+        openwa_enabled: !!($("#modalWaEnabled") && $("#modalWaEnabled").checked),
+        openwa_phone: ($("#modalWaPhone") && $("#modalWaPhone").value || "916302033569").trim(),
+        openwa_url: ($("#modalWaUrl") && $("#modalWaUrl").value || "http://127.0.0.1:2785").trim(),
+        openwa_key: ($("#modalWaKey") && $("#modalWaKey").value || "").trim()
+      };
+      api("/api/alerts/whatsapp", { method: "POST", body: payload }).then(function (res) {
+        setText("modalWaStatus", (res && res.ok) ? "✅ OpenWA settings saved!" : "❌ Save failed");
+      });
+    });
+    var waTest = $("#modalWaTestBtn");
+    if (waTest) waTest.addEventListener("click", function () {
+      var payload = {
+        phone: ($("#modalWaPhone") && $("#modalWaPhone").value || "916302033569").trim(),
+        openwa_url: ($("#modalWaUrl") && $("#modalWaUrl").value || "http://127.0.0.1:2785").trim(),
+        openwa_key: ($("#modalWaKey") && $("#modalWaKey").value || "").trim()
+      };
+      setText("modalWaStatus", "Sending test WhatsApp via OpenWA…");
+      api("/api/alerts/openwa/test", { method: "POST", body: payload }).then(function (res) {
+        setText("modalWaStatus", (res && res.ok) ? "✅ Test WhatsApp sent to " + (res.chat_id || "6302033569") + "!" : "❌ " + ((res && res.error) || "Test failed"));
+      });
     });
     var tgDetect = $("#modalTgDetectBtn");
     if (tgDetect) tgDetect.addEventListener("click", function () {

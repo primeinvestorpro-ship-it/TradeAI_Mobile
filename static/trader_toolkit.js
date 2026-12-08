@@ -765,8 +765,20 @@
     };
   }
 
+  function isIstAlertWindowOpen() {
+    try {
+      var now = new Date();
+      var ist = new Date(now.toLocaleString("en-US", { timeZone: "Asia/Kolkata" }));
+      var day = ist.getDay();
+      if (day === 0 || day === 6) return false;
+      var mins = ist.getHours() * 60 + ist.getMinutes();
+      return mins >= (9 * 60) && mins <= (15 * 60 + 45);
+    } catch (e) { return true; }
+  }
+
   function showSignalPopup(sig, forceOpen) {
     if (!sig) return;
+    if (!forceOpen && !isIstAlertWindowOpen()) return;
     var key = (STATE.ticker || "") + "|" + (STATE.interval || "") + "|" + sig.kind + "|" + (sig.strike || "");
     if (!forceOpen && _lastSoundSigKey !== key) {
       _lastSoundSigKey = key;

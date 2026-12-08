@@ -2434,6 +2434,105 @@ def telegram_detect_route():
     return jsonify(res), (200 if res.get("ok") else 400)
 
 
+@app.route("/api/alerts/openwa/generate-key", methods=["POST"])
+def openwa_generate_key_route():
+    import secrets
+    incoming = request.get_json(force=True, silent=True) or {}
+    digits = "".join(ch for ch in str(incoming.get("phone") or "916302033569") if ch.isdigit())
+    if len(digits) == 10:
+        digits = "91" + digits
+    openwa_url = (incoming.get("openwa_url") or WHATSAPP_NOTIFIER.get_config().get("openwa_url") or "http://127.0.0.1:2785").strip().rstrip("/")
+    api_key = "owa_k1_" + secrets.token_hex(24)
+    sess_name = f"tradeai-{digits[-10:]}"
+    cfg = WHATSAPP_NOTIFIER.update_config({
+        "openwa_key": api_key,
+        "openwa_phone": digits,
+        "openwa_url": openwa_url,
+        "openwa_session": sess_name,
+    })
+    return jsonify({
+        "ok": True,
+        "api_key": api_key,
+        "phone": digits,
+        "chat_id": f"{digits}@c.us",
+        "session_name": sess_name,
+        "openwa_url": openwa_url,
+        "config": cfg,
+    })
+
+
+@app.route("/api/alerts/openwa/connect", methods=["POST"])
+def openwa_connect_route():
+    import requests as _req
+    incoming = request.get_json(force=True, silent=True) or {}
+    cfg = WHATSAPP_NOTIFIER.get_config()
+    base_url = (incoming.get("openwa_url") or cfg.get("openwa_url") or "http://127.0.0.1:2785").strip().rstrip("/")
+    api_key = (incoming.get("openwa_key") or cfg.get("openwa_key") or "").strip()
+    digits = "".join(ch for ch in str(incoming.get("phone") or cfg.get("openwa_phone") or "916302033569") if ch.isdigit())
+    if len(digits) == 10:
+        digits = "91" + digits
+    sess_name = (incoming.get("openwa_session") or cfg.get("openwa_session") or f"tradeai-{digits[-10:]}").strip()
+    if not api_key:
+        return jsonify({"ok": False, "error": "Generate or paste an OpenWA API key first."}), 400
+    headers = {"X-API-Key": api_key, "Content-Type": "application/json"}
+    try:
+        # 1. Check existing sessions or create a new one
+        s_resp = _req.get(f"{base_url}/api/sessions", headers=headers, timeout=6)
+        if s_resp.status_code == 401 or s_resp.status_code == 403:
+            return jsonify({"ok": False, "error": "OpenWA rejected X-API-Key. Ensure OPENWA_API_KEY matches on the OpenWA server."}), 401
+        sessions = s_resp.json() if s_resp.ok else []
+        if isinstance(sessions, dict):
+            sessions = sessions.get("data") or sessions.get("sessions") or []
+        found = next((s for s in sessions if s.get("name") == sess_name or s.get("id") == sess_name), None)
+        if not found:
+            c_resp = _req.post(f"{base_url}/api/sessions", headers=headers, json={"name": sess_name}, timeout=8)
+            found = c_resp.json() if c_resp.ok else {}
+            if isinstance(found, dict) and "data" in found:
+                found = found["data"]
+        sess_id = (found or {}).get("id") or (found or {}).get("sessionId") or sess_name
+        status = str((found or {}).get("status") or "CREATED").upper()
+        if status in ("CREATED", "DISCONNECTED", "STOPPED", "FAILED"):
+            _req.post(f"{base_url}/api/sessions/{sess_id}/start", headers=headers, timeout=8)
+            status = "INITIALIZING"
+        qr_data = None
+        q_resp = _req.get(f"{base_url}/api/sessions/{sess_id}/qr", headers=headers, timeout=6)
+        if q_resp.ok:
+            qj = q_resp.json() if "json" in (q_resp.headers.get("content-type") or "") else {}
+            qr_data = qj.get("qr") or qj.get("dataUrl") or qj.get("data") or (qj if isinstance(qj, str) else None)
+        WHATSAPP_NOTIFIER.update_config({
+            "openwa_url": base_url,
+            "openwa_key": api_key,
+            "openwa_phone": digits,
+            "openwa_session": sess_name,
+            "openwa_session_id": str(sess_id),
+            "openwa_enabled": True,
+        })
+        return jsonify({"ok": True, "session_id": sess_id, "status": status, "qr": qr_data, "chat_id": f"{digits}@c.us"})
+    except Exception as exc:
+        docker_cmd = f"docker run -d --name openwa-api -p 2785:2785 -e OPENWA_API_KEY={api_key} ghcr.io/rmyndharis/openwa:latest"
+        return jsonify({
+            "ok": False,
+            "error": f"OpenWA server not reachable at {base_url} ({exc})",
+            "docker_cmd": docker_cmd,
+        }), 502
+
+
+@app.route("/api/alerts/openwa/test", methods=["POST"])
+def openwa_test_route():
+    incoming = request.get_json(force=True, silent=True) or {}
+    cfg = WHATSAPP_NOTIFIER.get_config()
+    cfg["provider"] = "openwa"
+    if incoming.get("openwa_url"):
+        cfg["openwa_url"] = incoming["openwa_url"]
+    if incoming.get("openwa_key"):
+        cfg["openwa_key"] = incoming["openwa_key"]
+    if incoming.get("phone"):
+        cfg["openwa_phone"] = incoming["phone"]
+    msg = f"✅ TradeAi Pro OpenWA Connected for 6302033569! ({datetime.datetime.now().strftime('%H:%M:%S IST')})"
+    res = WHATSAPP_NOTIFIER.send_sync(msg, cfg=cfg)
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
 def _start_telegram_command_poller():
     """Lightweight background poller answering /status, /pnl, /positions, /funds from the linked chat_id."""
     def _worker():

@@ -825,28 +825,38 @@ def _fetch_livemint_volatility_news(force: bool = False) -> List[Dict[str, Any]]
     return items
 
 
+def _is_alert_window_open(now: Optional[_dt.datetime] = None) -> bool:
+    """Allow automated market/regime/toolkit alerts only on weekdays up to 15:45 IST."""
+    cur = now or _now()
+    if cur.weekday() >= 5:
+        return False
+    return (9, 0) <= (cur.hour, cur.minute) <= (15, 45)
+
+
 def _alerts_snapshot(ticker: str, thresholds: Dict[str, Any], force: bool = False) -> Dict[str, Any]:
     ticker_u = (ticker or "NIFTY").strip().upper()
     with _LOCK:
         mkt = _MARKET_CACHE.get("data") or {}
         breadth = _BREADTH_CACHE.get("data") or {}
         chain_data = None
-        chain_ts = None
         for k, entry in _CHAIN_CACHE.items():
             if k.startswith(f"{ticker_u}|"):
                 chain_data = entry.get("data")
-                chain_ts = entry.get("ts")
                 break
 
-    indices = mkt.get("indices") or []
-    feed_age = (time.time() - chain_ts) if chain_ts else None
+    # Exclude INDIA VIX from index movement alerts and disable DATA FEED staleness alerts.
+    indices = [
+        idx for idx in (mkt.get("indices") or [])
+        if "VIX" not in str(idx.get("symbol") or idx.get("label") or "").upper()
+    ]
+    alert_window_open = _is_alert_window_open()
     live_alerts: List[Dict[str, Any]] = []
     for al in pa.evaluate_alerts(
         indices=indices,
         chain=chain_data,
         breadth=breadth if breadth.get("ok") else None,
         thresholds=thresholds,
-        feed_age_seconds=feed_age,
+        feed_age_seconds=None,
     ):
         al["is_live"] = True
         live_alerts.append(al)
@@ -881,7 +891,7 @@ def _alerts_snapshot(ticker: str, thresholds: Dict[str, Any], force: bool = Fals
             "status": "high",
             "is_live": True,
         })
-        if notifier is not None and (regime.get("is_high_volatility") or regime.get("is_range_bound")):
+        if notifier is not None and alert_window_open and (regime.get("is_high_volatility") or regime.get("is_range_bound")):
             tg_regime_msg = (
                 f"🚨 *MARKET RISK ALARM ({ticker_u})*\n"
                 f"Regime: {' | '.join(r_flags)}\n"
@@ -898,8 +908,10 @@ def _alerts_snapshot(ticker: str, thresholds: Dict[str, Any], force: bool = Fals
             except Exception:
                 pass
 
-    if notifier is not None:
+    if notifier is not None and alert_window_open:
         for al in live_alerts:
+            if al.get("category") == "Market Regime":
+                continue
             sym = al.get("symbol") or ticker_u
             metric = al.get("metric") or al.get("category") or "Alert"
             msg = f"🔔 *TradeAI Alert ({sym})*\n{metric}: {al.get('message') or ''}"
@@ -1314,8 +1326,10 @@ def toolkit_notify():
     if isinstance(why, str):
         why = [why]
 
-    ctx = _ctx()
-    notifier = ctx.get("notifier")
+    if not _is_alert_window_open():
+        return jsonify({"ok": True, "sent": False, "reason": "Alerts paused after 15:45 IST"})
+
+    notifier = _ctx().get("notifier")
     if notifier is None:
         return jsonify({"ok": False, "error": "Notifier unavailable"}), 400
     cfg = notifier.get_config()
@@ -1340,8 +1354,10 @@ def toolkit_notify():
 
 @pro_bp.post("/api/pro/pnl/post")
 def post_pnl_telegram():
-    ctx = _ctx()
-    notifier = ctx.get("notifier")
+    if not _is_alert_window_open():
+        return jsonify({"ok": True, "sent": False, "reason": "Alerts paused after 15:45 IST"})
+
+    notifier = _ctx().get("notifier")
     if notifier is None:
         return jsonify({"ok": False, "error": "Notifier unavailable"}), 400
     cfg = notifier.get_config()

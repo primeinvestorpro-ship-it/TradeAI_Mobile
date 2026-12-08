@@ -1318,6 +1318,30 @@
           <button type="button" class="tp-primary-btn" id="modalTgSaveBtn" style="flex:1;">Save Telegram</button>
           <button type="button" class="tp-ghost-btn" id="modalTgTestBtn">Send Test</button>
         </div>
+        <hr style="border:0;border-top:1px solid var(--tp-border);margin:10px 0;" />
+        <h4 style="margin:0 0 6px;font-size:12px;">WhatsApp Alerts (OpenWA · 6302033569)</h4>
+        <div class="tp-field-row">
+          <label>Enable OpenWA</label>
+          <label class="tp-switch"><input id="modalWaEnabled" type="checkbox" /><span class="tp-slider"></span></label>
+        </div>
+        <div class="tp-field-row"><label>WhatsApp Number</label><input id="modalWaPhone" type="text" value="916302033569" placeholder="916302033569" /></div>
+        <div class="tp-field-row"><label>OpenWA URL</label><input id="modalWaUrl" type="text" value="http://127.0.0.1:2785" placeholder="http://127.0.0.1:2785" /></div>
+        <div class="tp-field-row">
+          <label>API Key</label>
+          <div style="display:flex;gap:6px;flex:1;">
+            <input id="modalWaKey" type="text" placeholder="owa_k1_..." style="flex:1;font-family:var(--tp-mono);font-size:10px;" autocomplete="off" />
+            <button type="button" class="tp-btn-xs" id="modalWaGenKeyBtn">Generate Key</button>
+          </div>
+        </div>
+        <div id="modalWaStatus" style="font-size:11px;color:var(--tp-muted);min-height:16px;word-break:break-word;"></div>
+        <div id="modalWaQrWrap" class="hidden" style="text-align:center;padding:8px;border:1px solid var(--tp-border);border-radius:8px;">
+          <img id="modalWaQrImg" alt="OpenWA WhatsApp QR" style="max-width:180px;border-radius:6px;" />
+        </div>
+        <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap;">
+          <button type="button" class="tp-primary-btn" id="modalWaConnectBtn" style="flex:1;">Connect &amp; QR</button>
+          <button type="button" class="tp-ghost-btn" id="modalWaSaveBtn">Save</button>
+          <button type="button" class="tp-ghost-btn" id="modalWaTestBtn">Send Test</button>
+        </div>
       </div>
     </div>
   </div>

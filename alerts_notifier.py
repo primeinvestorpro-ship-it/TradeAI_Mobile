@@ -7,7 +7,9 @@ order execution or PositionGuardian polling.
 
 from __future__ import annotations
 
+import datetime
 import queue
+import secrets
 import threading
 import time
 from typing import Any, Callable, Dict, Optional
@@ -17,17 +19,32 @@ import requests
 
 DEFAULT_WHATSAPP_CONFIG: Dict[str, Any] = {
     "enabled": False,
-    "provider": "telegram",  # "telegram" | "callmebot" | "meta_cloud"
+    "provider": "telegram",  # "telegram" | "openwa" | "callmebot" | "meta_cloud"
     "phone": "",             # WhatsApp number or Telegram Chat ID
-    "api_key": "",           # Telegram Bot Token, CallMeBot apikey, or Meta Bearer Token
+    "api_key": "",           # Telegram Bot Token, OpenWA X-API-Key, CallMeBot apikey, or Meta Bearer Token
     "phone_number_id": "",   # Meta Cloud API only
+    "openwa_url": "http://127.0.0.1:2785",
+    "openwa_session": "tradeai-6302033569",
+    "openwa_session_id": "",
+    "openwa_enabled": False,
+    "openwa_phone": "916302033569",
+    "openwa_key": "",
     "events": {
         "scanner_signal": True,
         "order_placed": True,
         "guardian_alert": True,
         "chartink": True,
+        "pro_alert": True,
     },
 }
+
+
+def _ist_alert_window_open() -> bool:
+    """Stop automated market/regime/toolkit alerts after 15:45 IST on weekdays."""
+    now_ist = datetime.datetime.utcnow() + datetime.timedelta(hours=5, minutes=30)
+    if now_ist.weekday() >= 5:
+        return False
+    return (9, 0) <= (now_ist.hour, now_ist.minute) <= (15, 45)
 
 
 class WhatsAppNotifier:
@@ -68,9 +85,11 @@ class WhatsAppNotifier:
     def update_config(self, updates: Dict[str, Any]) -> Dict[str, Any]:
         settings = dict(self.settings_loader() or {})
         cur = self.get_config()
-        for k in ("enabled", "provider", "phone", "api_key", "phone_number_id"):
+        bool_keys = ("enabled", "openwa_enabled")
+        str_keys = ("provider", "phone", "api_key", "phone_number_id", "openwa_url", "openwa_session", "openwa_session_id", "openwa_phone", "openwa_key")
+        for k in bool_keys + str_keys:
             if k in updates:
-                cur[k] = bool(updates[k]) if k == "enabled" else str(updates[k] or "").strip()
+                cur[k] = bool(updates[k]) if k in bool_keys else str(updates[k] or "").strip()
         if isinstance(updates.get("events"), dict):
             for ek, ev in updates["events"].items():
                 if ek in cur["events"]:
@@ -161,6 +180,33 @@ class WhatsAppNotifier:
                 self._last_error = str(exc)
                 return {"ok": False, "error": str(exc)}
 
+        if provider == "openwa":
+            base_url = str(cfg.get("openwa_url") or "http://127.0.0.1:2785").rstrip("/")
+            owa_key = str(cfg.get("openwa_key") or api_key or "").strip()
+            sess_id = str(cfg.get("openwa_session_id") or cfg.get("openwa_session") or "tradeai-6302033569").strip()
+            digits = "".join(ch for ch in (cfg.get("openwa_phone") or raw_target or "916302033569") if ch.isdigit())
+            if len(digits) == 10:
+                digits = "91" + digits
+            if not owa_key or not digits:
+                return {"ok": False, "error": "OpenWA API Key and WhatsApp number are required."}
+            try:
+                resp = requests.post(
+                    f"{base_url}/api/sessions/{sess_id}/messages/send-text",
+                    headers={"X-API-Key": owa_key, "Content-Type": "application/json"},
+                    json={"chatId": f"{digits}@c.us", "text": text[:4096]},
+                    timeout=10,
+                )
+                if resp.status_code >= 400:
+                    err = f"HTTP {resp.status_code}: {resp.text[:200]}"
+                    self._last_error = err
+                    return {"ok": False, "error": err}
+                self._last_error = None
+                self._sent_count += 1
+                return {"ok": True, "provider": "openwa", "chat_id": f"{digits}@c.us"}
+            except Exception as exc:  # noqa: BLE001
+                self._last_error = str(exc)
+                return {"ok": False, "error": str(exc)}
+
         phone = "".join(ch for ch in raw_target if ch.isdigit())
         if not phone or not api_key:
             return {"ok": False, "error": "Phone number and API Key/Token are required."}
@@ -196,12 +242,14 @@ class WhatsAppNotifier:
             return {"ok": False, "error": str(exc)}
 
     def enqueue(self, event_key: str, text: str, dedup_key: Optional[str] = None, cooldown_sec: float = 60.0) -> bool:
+        if event_key == "pro_alert" and not _ist_alert_window_open():
+            return False
         cfg = self.get_config()
-        if not cfg.get("enabled"):
+        tg_ok = bool(cfg.get("enabled") and cfg.get("phone") and cfg.get("api_key"))
+        owa_ok = bool(cfg.get("openwa_enabled") and cfg.get("openwa_key") and cfg.get("openwa_phone"))
+        if not tg_ok and not owa_ok:
             return False
         if not cfg.get("events", {}).get(event_key, True):
-            return False
-        if not cfg.get("phone") or not cfg.get("api_key"):
             return False
 
         now = time.time()
@@ -226,10 +274,16 @@ class WhatsAppNotifier:
                 wait = self.min_interval_sec - (now - self._last_sent_ts)
                 if wait > 0:
                     time.sleep(wait)
-                res = self.send_sync(text)
-                self._last_sent_ts = time.time()
-                if not res.get("ok"):
-                    self.log(f"[whatsapp] Alert send failed: {res.get('error')}")
+                cfg = self.get_config()
+                if cfg.get("enabled") and cfg.get("phone") and cfg.get("api_key"):
+                    res = self.send_sync(text, cfg=cfg)
+                    if not res.get("ok"):
+                        self.log(f"[whatsapp] Alert send failed: {res.get('error')}")
+                if cfg.get("openwa_enabled") and cfg.get("openwa_key") and cfg.get("openwa_phone"):
+                    owa_cfg = {**cfg, "provider": "openwa"}
+                    res_owa = self.send_sync(text, cfg=owa_cfg)
+                    if not res_owa.get("ok"):
+                        self.log(f"[openwa] Alert send failed: {res_owa.get('error')}")
             except Exception as exc:  # noqa: BLE001
                 self.log(f"[whatsapp] Worker error: {exc!r}")
             finally:
