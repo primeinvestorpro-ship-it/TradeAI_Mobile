@@ -1338,6 +1338,38 @@ def toolkit_notify():
     return jsonify({"ok": True, "sent": bool(queued)})
 
 
+@pro_bp.post("/api/pro/pnl/post")
+def post_pnl_telegram():
+    ctx = _ctx()
+    notifier = ctx.get("notifier")
+    if notifier is None:
+        return jsonify({"ok": False, "error": "Notifier unavailable"}), 400
+    cfg = notifier.get_config()
+    if not cfg.get("enabled") or not cfg.get("api_key") or not cfg.get("phone"):
+        return jsonify({"ok": False, "error": "Telegram bot not configured or enabled"}), 400
+
+    snap = _accounts_snapshot("all")
+    sel = snap.get("selected") or {}
+    day_pnl = sel.get("day_pnl")
+    mtm = sel.get("current_mtm")
+    open_cnt = sel.get("open_positions", 0)
+    lines = [
+        f"💰 *TradeAi Pro P&L Update* ({_now().strftime('%H:%M:%S IST')})",
+        f"*Day P&L:* {('+' if (day_pnl or 0) >= 0 else '')}₹{day_pnl:,.2f}" if day_pnl is not None else "*Day P&L:* N/A",
+        f"*Open MTM:* {('+' if (mtm or 0) >= 0 else '')}₹{mtm:,.2f}" if mtm is not None else "*Open MTM:* N/A",
+        f"*Open Positions:* {open_cnt}",
+    ]
+    for acc in snap.get("accounts") or []:
+        apnl = acc.get("day_pnl")
+        amtm = acc.get("current_mtm")
+        if apnl is not None or amtm is not None:
+            p_str = f"{('+' if (apnl or 0) >= 0 else '')}₹{apnl:,.0f}" if apnl is not None else "N/A"
+            m_str = f"{('+' if (amtm or 0) >= 0 else '')}₹{amtm:,.0f}" if amtm is not None else "N/A"
+            lines.append(f"• *{acc.get('label', acc.get('id'))}:* Day {p_str} | MTM {m_str}")
+    res = notifier.send_sync("\n".join(lines), cfg=cfg)
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
 @pro_bp.get("/api/pro/chart")
 def chart():
     ticker = (request.args.get("ticker") or _settings().get("ticker") or "NIFTY").strip().upper()

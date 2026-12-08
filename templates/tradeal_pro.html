@@ -184,6 +184,11 @@
         <button type="button" class="tp-pill-btn" data-view-mode="toolkit" onclick="tpSetViewMode('toolkit')">◈ Toolkit</button>
         <button type="button" class="tp-pill-btn" data-view-mode="efg" onclick="tpSetViewMode('efg')">🔍 E/F/G Alerts</button>
         <a href="/classic" class="tp-pill-btn" style="text-decoration:none;">🖥️ Classic Desk</a>
+        <div class="tp-vm-pnl" id="tpVmPnlStrip" title="Live combined Day P&amp;L and Open MTM">
+          <span>Day P&amp;L <strong id="tpVmDayPnl">—</strong></span>
+          <span>MTM <strong id="tpVmOpenMtm">—</strong></span>
+          <button type="button" class="tp-btn-xs" id="tpVmPostPnlBtn" onclick="tpPostPnlNow()" title="Post live P&amp;L summary to Telegram">📤 Post P&amp;L</button>
+        </div>
       </div>
 
       <!-- Index + account cards -->

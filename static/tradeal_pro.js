@@ -2977,6 +2977,16 @@
     if (subEl) {
       subEl.innerHTML = 'Real-time 1s protection · Day P&amp;L: <strong style="color:' + (dayPnl >= 0 ? "#10b981" : "#ef4444") + ';">' + (dayPnl >= 0 ? "+" : "") + "₹" + fmtNum(dayPnl, 2) + '</strong> · Open MTM: <strong id="tpGdCurrentMtm">' + (mtm >= 0 ? "+" : "") + "₹" + fmtNum(mtm, 2) + '</strong> · Peak: <strong id="tpGdPeakMtm">₹' + fmtNum(peak, 2) + '</strong> · Active SL: <strong id="tpGdActiveSl" style="color:#f43f5e;">₹' + fmtNum(sl, 2) + "</strong>";
     }
+    var vmDay = document.getElementById("tpVmDayPnl");
+    if (vmDay) {
+      vmDay.textContent = (dayPnl >= 0 ? "+" : "−") + "₹" + fmtNum(Math.abs(dayPnl), 2);
+      vmDay.style.color = dayPnl >= 0 ? "#10b981" : "#ef4444";
+    }
+    var vmMtm = document.getElementById("tpVmOpenMtm");
+    if (vmMtm) {
+      vmMtm.textContent = (mtm >= 0 ? "+" : "−") + "₹" + fmtNum(Math.abs(mtm), 2);
+      vmMtm.style.color = mtm >= 0 ? "#10b981" : "#ef4444";
+    }
 
     var pills = document.getElementById("tpGdAccountPills");
     if (pills && Array.isArray(st.accounts)) {
@@ -3161,6 +3171,22 @@
   /* ------------------------------------------------------------------ */
   /* TradeAIPro: View Mode Switcher & Strategy E/F/G Scanner + Alerts   */
   /* ------------------------------------------------------------------ */
+  window.tpPostPnlNow = function () {
+    var btn = document.getElementById("tpVmPostPnlBtn");
+    if (btn) btn.disabled = true;
+    fetch("/api/pro/pnl/post", { method: "POST" })
+      .then(function (r) { return r.json(); })
+      .then(function (res) {
+        if (btn) btn.disabled = false;
+        if (res && res.ok) toast("Live P&L posted to Telegram!", "success");
+        else toast((res && res.error) || "Could not post P&L to Telegram.", "error");
+      })
+      .catch(function () {
+        if (btn) btn.disabled = false;
+        toast("Network error posting P&L.", "error");
+      });
+  };
+
   window.tpSetViewMode = function (mode) {
     var m = mode || "all";
     document.querySelectorAll("[data-view-mode]").forEach(function (btn) {
