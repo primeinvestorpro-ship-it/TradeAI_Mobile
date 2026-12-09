@@ -1453,3 +1453,96 @@ body.tp-sidebar-collapsed .tp-side-mode { flex: none; width: 100%; }
   .ttk-level-chips { margin-left: 0; }
   .ttk-legend { gap: 6px; }
 }
+
+/* ── Unified high-contrast overrides for all light themes ───────────────── */
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-index-value,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-metric-value,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-ring-inner strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-breadth-inner strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-oi-donut strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-portfolio-donut strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-gauge-value,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-greek-cards strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-oi-kpis strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-oi-numbers strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-breadth-stats strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-builder-metrics strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-payoff-metrics strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-alloc-list strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-account-tile-grid strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-fiidii-row strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-chart-quote,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-greeks-grid span:nth-child(even),
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-greeks-grid strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-buildup-row strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-strategy-card strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-strategy-card em,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-alert-copy strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-learning-list summary,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-source-row strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-toast,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-session-row,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-card-title h2,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-drawer h3,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-modal-box h3,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-search input,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-search-results button,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-select-sm select,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-exchange select,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-icon-btn,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-ghost-btn {
+  color: var(--tp-text);
+}
+
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-pill-btn:not(.active) {
+  color: var(--tp-text-2);
+  background: rgba(15, 23, 42, 0.05);
+  border-color: var(--tp-border);
+}
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-nav-item:not(.active) {
+  color: var(--tp-text-2);
+}
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-metric-label,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-metric-sub,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-ring-inner span,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-breadth-inner span,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-oi-donut span,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-portfolio-donut span,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-greeks-grid,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-fiidii-row,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-fiidii-note,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-greek-cards span,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-greek-cards small,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-alert-copy span {
+  color: var(--tp-text-2);
+}
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-ring::after,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-breadth-ring::after,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-oi-donut::after,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-portfolio-donut::after {
+  box-shadow: inset 0 0 10px rgba(15, 23, 42, 0.08);
+}
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-gauge-track {
+  stroke: rgba(15, 23, 42, 0.14);
+}
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-greek-cards div,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-account-tile,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-alert-row,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-report-row,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-payoff-metrics div {
+  background: var(--tp-card-2);
+  border-color: var(--tp-border);
+}
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-exit-long { color: #0369A1; background: rgba(14,165,233,.12); }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-exit-short { color: #6D28D9; background: rgba(139,92,246,.12); }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-exit-all-btn { color: #B91C1C; background: rgba(239,68,68,.12); }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-btn-xs { color: #1D4ED8; background: rgba(59,130,246,.12); }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-title-purple,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-mini-emblem { color: #6D28D9; }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-mini-emblem-blue { color: #1D4ED8; }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-greeks-badge { color: #1D4ED8; background: rgba(59,130,246,.14); }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-greeks-badge.focus { color: #6D28D9; background: rgba(168,85,247,.16); }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-toast.error { color: #B91C1C; }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-toast.success { color: #047857; }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .ttk-sig-action-banner { color: var(--tp-text); }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .ttk-sig-why { color: var(--tp-text-2); }
