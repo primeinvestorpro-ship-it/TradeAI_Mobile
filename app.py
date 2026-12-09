@@ -2437,7 +2437,7 @@ def telegram_detect_route():
     return jsonify(res), (200 if res.get("ok") else 400)
 
 
-def _normalize_wa_phone(raw: Any, default: str = "916302033569") -> str:
+def _normalize_wa_phone(raw, default: str = "916302033569") -> str:
     digits = "".join(ch for ch in str(raw or default) if ch.isdigit())
     if len(digits) == 10:
         digits = "91" + digits
