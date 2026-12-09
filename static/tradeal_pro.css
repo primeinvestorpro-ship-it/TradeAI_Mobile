@@ -55,35 +55,35 @@
 }
 
 [data-theme="tradeal-light"] {
-  --tp-bg: #F4F7FB;
-  --tp-bg-2: #ECF2F9;
+  --tp-bg: #EEF3F9;
+  --tp-bg-2: #E2EBF5;
   --tp-sidebar: #FFFFFF;
   --tp-card: #FFFFFF;
-  --tp-card-2: #F7FAFE;
-  --tp-card-3: #EEF4FB;
-  --tp-border: rgba(15, 23, 42, 0.10);
-  --tp-border-strong: rgba(15, 23, 42, 0.18);
-  --tp-text: #0F172A;
-  --tp-text-2: #42526A;
-  --tp-muted: #64748B;
-  --tp-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+  --tp-card-2: #F8FAFC;
+  --tp-card-3: #EBF1F8;
+  --tp-border: rgba(15, 23, 42, 0.14);
+  --tp-border-strong: rgba(15, 23, 42, 0.24);
+  --tp-text: #0B1220;
+  --tp-text-2: #1E293B;
+  --tp-muted: #475569;
+  --tp-shadow: 0 8px 24px rgba(15, 23, 42, 0.08);
 }
 
 [data-theme="cloudflare"] {
-  --tp-bg: #FFF9F5;
-  --tp-bg-2: #FFF1E6;
+  --tp-bg: #FFF7F0;
+  --tp-bg-2: #FFEBD9;
   --tp-sidebar: #FFFFFF;
   --tp-card: #FFFFFF;
-  --tp-card-2: #FFF8F3;
+  --tp-card-2: #FFF9F5;
   --tp-card-3: #FFECE0;
-  --tp-border: rgba(246, 130, 31, 0.20);
-  --tp-border-strong: rgba(246, 130, 31, 0.38);
-  --tp-text: #1D1F20;
-  --tp-text-2: #3F444A;
-  --tp-muted: #6B7280;
+  --tp-border: rgba(234, 88, 12, 0.24);
+  --tp-border-strong: rgba(234, 88, 12, 0.44);
+  --tp-text: #111827;
+  --tp-text-2: #1F2937;
+  --tp-muted: #4B5563;
   --tp-blue: #F6821F;
-  --tp-blue-2: #EA580C;
-  --tp-shadow: 0 8px 24px rgba(246, 130, 31, 0.09);
+  --tp-blue-2: #C2410C;
+  --tp-shadow: 0 8px 24px rgba(246, 130, 31, 0.10);
 }
 
 [data-theme="cloudflare"] .tp-header { background: rgba(255, 255, 255, 0.96); border-bottom: 2px solid #F6821F; }
@@ -128,20 +128,20 @@
 [data-theme="cloudflare"] .tp-journal-notes-wrap textarea { background: #FFFFFF; color: #1D1F20; }
 
 [data-theme="hostycare"] {
-  --tp-bg: #FBF7FC;
-  --tp-bg-2: #F3EBF7;
+  --tp-bg: #F8F2FB;
+  --tp-bg-2: #EFE2F5;
   --tp-sidebar: #FFFFFF;
   --tp-card: #FFFFFF;
   --tp-card-2: #FAF4FC;
   --tp-card-3: #F1E4F6;
-  --tp-border: rgba(124, 11, 115, 0.16);
-  --tp-border-strong: rgba(124, 11, 115, 0.34);
-  --tp-text: #220B29;
-  --tp-text-2: #4A2554;
-  --tp-muted: #6E5678;
+  --tp-border: rgba(124, 11, 115, 0.22);
+  --tp-border-strong: rgba(124, 11, 115, 0.40);
+  --tp-text: #1A0620;
+  --tp-text-2: #33143D;
+  --tp-muted: #553761;
   --tp-blue: #8E1283;
-  --tp-blue-2: #7C0B73;
-  --tp-shadow: 0 8px 24px rgba(124, 11, 115, 0.09);
+  --tp-blue-2: #6A0962;
+  --tp-shadow: 0 8px 24px rgba(124, 11, 115, 0.10);
 }
 
 [data-theme="hostycare"] .tp-header { background: rgba(255, 255, 255, 0.96); border-bottom: 2px solid #7C0B73; }
@@ -1544,5 +1544,30 @@ body.tp-sidebar-collapsed .tp-side-mode { flex: none; width: 100%; }
 :is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-greeks-badge.focus { color: #6D28D9; background: rgba(168,85,247,.16); }
 :is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-toast.error { color: #B91C1C; }
 :is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-toast.success { color: #047857; }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) body,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) {
+  font-weight: 500;
+}
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-metric-value,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-index-value,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-ring-inner strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-greek-cards strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-oi-kpis strong,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-card-title h2,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-mini-table td,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-chain-table td,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-mini-table th,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-chain-table th {
+  font-weight: 700;
+}
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-card-title p,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-index-name,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-index-time,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-timestamp,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-metric-label,
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-metric-sub {
+  color: var(--tp-text-2);
+  font-weight: 600;
+}
 :is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .ttk-sig-action-banner { color: var(--tp-text); }
 :is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .ttk-sig-why { color: var(--tp-text-2); }

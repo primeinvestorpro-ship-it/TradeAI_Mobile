@@ -3329,7 +3329,7 @@
   window.tpLoadEfgScanner = function () {
     fetch("/api/scanner/status").then(function (r) { return r.json(); }).then(function (st) {
       if (st && st.running) {
-        setText("tpEfgStatusText", "Running · " + (st.symbols_count || 0) + " symbols · Alerts active");
+        setText("tpEfgStatusText", "Running · " + (st.symbol_count || 0) + " symbols · " + (st.signal_count || 0) + " signals · Alerts active");
       } else {
         setText("tpEfgStatusText", "Stopped · Scans every 60s with live signal alerts");
       }
@@ -3338,12 +3338,64 @@
     Promise.all([
       fetch("/api/scanner/smart_money").then(function (r) { return r.json(); }).catch(function () { return {}; }),
       fetch("/api/scanner/sustained_breakout").then(function (r) { return r.json(); }).catch(function () { return {}; }),
-      fetch("/api/scanner/gti").then(function (r) { return r.json(); }).catch(function () { return {}; })
+      fetch("/api/scanner/gti").then(function (r) { return r.json(); }).catch(function () { return {}; }),
+      fetch("/api/scanner/signals").then(function (r) { return r.json(); }).catch(function () { return {}; })
     ]).then(function (res) {
       var rows = [];
-      (res[0].signals || []).forEach(function (s) { rows.push({ strat: "E (Smart Money)", sym: s.symbol || s.ticker, sig: s.signal || s.bias || "ALERT", score: s.score || s.price || "—", info: s.reason || s.pattern || "Accumulation/Distribution", time: s.time || "Live" }); });
-      (res[1].signals || []).forEach(function (s) { rows.push({ strat: "F (Breakout+OI)", sym: s.symbol || s.ticker, sig: s.signal || s.direction || "ALERT", score: s.score || s.ltp || "—", info: s.reason || "NIFTY Breakout + F&O OI", time: s.time || "Live" }); });
-      (res[2].signals || []).forEach(function (s) { rows.push({ strat: "G (GTI)", sym: s.symbol || s.ticker, sig: s.signal || s.bias || "ALERT", score: s.score || s.ltp || "—", info: s.reason || "GTI Smart Money", time: s.time || "Live" }); });
+      // Live scanner signals (all E/F/G active alerts)
+      (res[3].signals || []).forEach(function (s) {
+        rows.push({
+          strat: s.strategy_label || s.strategy || "Scanner",
+          sym: s.symbol || s.ticker || "—",
+          sig: s.direction || s.signal || "ALERT",
+          score: s.confluence_score != null ? s.confluence_score : (s.spot_price != null ? "₹" + s.spot_price : "—"),
+          info: s.reason || (s.atm_option && s.atm_option.tradingsymbol) || "Live Scanner Signal",
+          time: s.time || s.timestamp || "Live"
+        });
+      });
+
+      // Strategy E: Smart Money sections
+      var sm = (res[0] && res[0].smart_money) || {};
+      [].concat(sm.confirmed || [], sm.bottom_accumulation || [], sm.top_distribution || [], sm.watchlist || []).forEach(function (s) {
+        rows.push({
+          strat: "E (Smart Money)",
+          sym: s.symbol || s.ticker || "—",
+          sig: s.signal || s.bias || s.direction || "WATCH",
+          score: s.score != null ? s.score : (s.ltp != null ? "₹" + s.ltp : "—"),
+          info: s.reason || s.pattern || s.stage || "Accumulation / Distribution",
+          time: s.time || "Live"
+        });
+      });
+
+      // Strategy F: Sustained Breakout + OI
+      var fData = (res[1] && res[1].data) || {};
+      var fSig = fData.trading_signal || {};
+      if (fSig.signal || fSig.direction) {
+        rows.push({
+          strat: "F (Breakout+OI)",
+          sym: fData.symbol || "NIFTY",
+          sig: fSig.signal || fSig.direction || "NEUTRAL",
+          score: fSig.confidence_score != null ? (fSig.confidence_score + "%") : (fData.spot_price ? "₹" + fData.spot_price : "—"),
+          info: fSig.reason || ((fData.market_trend && fData.market_trend.trend) ? ("Trend: " + fData.market_trend.trend) : "NIFTY Breakout + F&O OI"),
+          time: res[1].simulation ? "Sim" : "Live"
+        });
+      }
+
+      // Strategy G: GTI Smart Money
+      var gData = (res[2] && res[2].data) || {};
+      var gSig = gData.smart_signal || {};
+      var gStat = gData.gti_status || {};
+      if (gSig.signal || gStat.current_candle_color) {
+        var gOpt = gData.option_suggestion || {};
+        rows.push({
+          strat: "G (GTI)",
+          sym: gData.symbol || "NIFTY",
+          sig: gSig.signal || gStat.current_candle_color || "WAIT",
+          score: gSig.confidence != null ? (gSig.confidence + "%") : (gStat.current_candle_color || "—"),
+          info: (gOpt.tradingsymbol ? (gOpt.tradingsymbol + " · ") : "") + (gSig.reason || ("Candle: " + (gStat.current_candle_color || "—"))),
+          time: res[2].simulation ? "Sim" : "Live"
+        });
+      }
 
       var tbody = document.getElementById("tpEfgAlertsBody");
       if (!tbody) return;
@@ -3352,12 +3404,14 @@
         return;
       }
       tbody.innerHTML = rows.slice(0, 25).map(function (r) {
-        var isBull = /BULL|BUY|LONG|CE/i.test(String(r.sig));
+        var isBull = /BULL|BUY|LONG|CE|GREEN|ACCUM/i.test(String(r.sig));
+        var isWait = /WAIT|NEUTRAL|WATCH|YELLOW/i.test(String(r.sig));
+        var col = isBull ? "#10b981" : (isWait ? "#f59e0b" : "#ef4444");
         return "<tr>" +
           "<td>" + esc(r.time) + "</td>" +
           '<td><span class="tp-acc-badge">' + esc(r.strat) + "</span></td>" +
           "<td><strong>" + esc(r.sym || "—") + "</strong></td>" +
-          '<td style="color:' + (isBull ? "#10b981" : "#ef4444") + ';font-weight:700;">' + esc(r.sig) + "</td>" +
+          '<td style="color:' + col + ';font-weight:800;">' + esc(r.sig) + "</td>" +
           "<td>" + esc(String(r.score)) + "</td>" +
           "<td>" + esc(r.info) + "</td>" +
           "</tr>";

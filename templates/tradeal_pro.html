@@ -79,6 +79,7 @@
           <svg class="icon"><use href="#i-settings"></use></svg>
         </button>
         <a class="tp-icon-btn" href="/auth/logout" title="Lock / Logout" aria-label="Lock and Logout" style="text-decoration:none;font-size:13px;">🔒</a>
+        <button type="button" class="tp-pill-btn" id="tpUpgradeBtn" title="Pro Terminal Info" style="background:linear-gradient(135deg,#f59e0b,#d97706);color:#fff;border-color:transparent;">♛ Go Pro</button>
         <button class="tp-profile" id="tpProfileBtn" aria-label="Profile and appearance">
           <span class="tp-avatar">P</span>
           <span class="tp-profile-name">{{ user_name or 'Trader' }}</span>
@@ -137,13 +138,6 @@
           <svg class="icon"><use href="#i-portfolio"></use></svg><span>Journal &amp; P&amp;L</span>
         </button>
       </nav>
-
-      <div class="tp-upgrade">
-        <div class="tp-crown">♛</div>
-        <div class="tp-upgrade-title">Upgrade to Pro</div>
-        <div class="tp-upgrade-desc">Unlock advanced analytics &amp; more</div>
-        <button class="tp-upgrade-btn" id="tpUpgradeBtn">Go Pro <span>→</span></button>
-      </div>
 
       <div class="tp-side-footer">
         <button class="tp-side-mode" id="tpThemeToggle" title="Toggle light / dark">
