@@ -237,9 +237,9 @@
       localStorage.setItem("tradeal_pro_theme", theme);
     } catch (e) { /* storage may be disabled */ }
     var themeIcon = $("#tpThemeIcon");
-    if (themeIcon) themeIcon.textContent = theme === "cloudflare" ? "🟠" : (theme === "tradeal-light" ? "☀️" : "🌙");
+    if (themeIcon) themeIcon.textContent = theme === "hostycare" ? "🟣" : (theme === "cloudflare" ? "🟠" : (theme === "tradeal-light" ? "☀️" : "🌙"));
     var label = $("#tpThemeToggle .tp-mode-label");
-    if (label) label.textContent = theme === "cloudflare" ? "Cloudflare" : (theme === "tradeal-light" ? "Light" : "Dark");
+    if (label) label.textContent = theme === "hostycare" ? "Purple" : (theme === "cloudflare" ? "Cloudflare" : (theme === "tradeal-light" ? "Light" : "Dark"));
     $$("#densityControl button").forEach(function (b) {
       b.classList.toggle("active", b.getAttribute("data-density") === density);
     });
@@ -1754,7 +1754,7 @@
   }
 
   function chartTheme() {
-    var light = (S.settings.theme || "").indexOf("light") !== -1 || S.settings.theme === "cloudflare";
+    var light = (S.settings.theme || "").indexOf("light") !== -1 || S.settings.theme === "cloudflare" || S.settings.theme === "hostycare";
     return {
       layout: { background: { type: "solid", color: "transparent" }, textColor: light ? "#42526A" : "#8EA2BE", fontSize: 9, fontFamily: "JetBrains Mono, monospace" },
       grid: { vertLines: { color: light ? "rgba(15,23,42,.05)" : "rgba(148,163,184,.06)" }, horzLines: { color: light ? "rgba(15,23,42,.05)" : "rgba(148,163,184,.06)" } },
@@ -2178,7 +2178,7 @@
     $("#tpUpgradeBtn").addEventListener("click", function () { toast("This terminal is the Pro analytics view. Account upgrade is managed by your broker.", "info"); });
 
     $("#tpThemeToggle").addEventListener("click", function () {
-      var order = ["tradeal-dark", "tradeal-light", "cloudflare"];
+      var order = ["tradeal-dark", "tradeal-light", "cloudflare", "hostycare"];
       var idx = order.indexOf(S.settings.theme);
       S.settings.theme = order[(idx + 1) % order.length];
       applyAppearance();

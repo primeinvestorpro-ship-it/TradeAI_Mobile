@@ -107,7 +107,7 @@
 
   function isLight() {
     var t = document.documentElement.getAttribute("data-theme") || "";
-    return t.indexOf("light") !== -1 || t === "cloudflare";
+    return t.indexOf("light") !== -1 || t === "cloudflare" || t === "hostycare";
   }
 
   function chartOptions() {
