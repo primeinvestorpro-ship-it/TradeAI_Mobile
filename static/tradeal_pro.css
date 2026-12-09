@@ -69,6 +69,64 @@
   --tp-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
 }
 
+[data-theme="cloudflare"] {
+  --tp-bg: #FFF9F5;
+  --tp-bg-2: #FFF1E6;
+  --tp-sidebar: #FFFFFF;
+  --tp-card: #FFFFFF;
+  --tp-card-2: #FFF8F3;
+  --tp-card-3: #FFECE0;
+  --tp-border: rgba(246, 130, 31, 0.20);
+  --tp-border-strong: rgba(246, 130, 31, 0.38);
+  --tp-text: #1D1F20;
+  --tp-text-2: #3F444A;
+  --tp-muted: #6B7280;
+  --tp-blue: #F6821F;
+  --tp-blue-2: #EA580C;
+  --tp-shadow: 0 8px 24px rgba(246, 130, 31, 0.09);
+}
+
+[data-theme="cloudflare"] .tp-header { background: rgba(255, 255, 255, 0.96); border-bottom: 2px solid #F6821F; }
+[data-theme="cloudflare"] .tp-brand-name { color: #1D1F20; }
+[data-theme="cloudflare"] .tp-search { background: #FFF8F3; border-color: rgba(246, 130, 31, 0.28); }
+[data-theme="cloudflare"] .tp-sidebar { background: #FFFFFF; border-right-color: rgba(246, 130, 31, 0.18); }
+[data-theme="cloudflare"] .tp-nav-item.active,
+[data-theme="cloudflare"] .tp-pill-btn.active,
+[data-theme="cloudflare"] .tp-primary-btn { background: linear-gradient(135deg, #FF6633, #F6821F); color: #FFFFFF; border-color: #EA580C; }
+[data-theme="cloudflare"] .tp-view-mode-bar { background: rgba(255, 255, 255, 0.95); border-color: rgba(246, 130, 31, 0.25); }
+[data-theme="cloudflare"] .tp-vm-pnl { background: #FFF8F3; color: #3F444A; border-color: rgba(246, 130, 31, 0.25); }
+[data-theme="cloudflare"] .tp-page-head { padding: 12px 16px; border-radius: 12px; background: linear-gradient(135deg, #FF551A 0%, #F6821F 60%, #FB923C 100%); color: #FFFFFF; box-shadow: 0 10px 28px rgba(246, 130, 31, 0.22); }
+[data-theme="cloudflare"] .tp-page-head h1,
+[data-theme="cloudflare"] .tp-page-head p,
+[data-theme="cloudflare"] .tp-page-head .tp-timestamp { color: #FFFFFF; }
+[data-theme="cloudflare"] .tp-page-head .tp-ghost-btn { background: #FFFFFF; color: #1D1F20; border-color: transparent; font-weight: 700; }
+[data-theme="cloudflare"] .tp-chain-table th,
+[data-theme="cloudflare"] .tp-mini-table th { background: #FFF2E8; color: #4B5563; }
+[data-theme="cloudflare"] .tp-chain-table td,
+[data-theme="cloudflare"] .tp-mini-table td { color: #1F2937; border-bottom-color: rgba(246, 130, 31, 0.10); }
+[data-theme="cloudflare"] .tp-chain-table td.tp-td-strike,
+[data-theme="cloudflare"] .tp-greeks-table td.tp-td-strike { background: #FFEDD5; color: #9A3412; }
+[data-theme="cloudflare"] .tp-chain-table tr.tp-atm td { background: rgba(246, 130, 31, 0.14) !important; }
+[data-theme="cloudflare"] .tp-chain-table tr.tp-atm td.tp-td-strike { background: #F6821F !important; color: #FFFFFF; }
+[data-theme="cloudflare"] .tp-strat-kpi-strip,
+[data-theme="cloudflare"] .tp-architect-left,
+[data-theme="cloudflare"] .tp-architect-right,
+[data-theme="cloudflare"] .tp-journal-card,
+[data-theme="cloudflare"] .ttk-action-guide,
+[data-theme="cloudflare"] .ttk-verdict,
+[data-theme="cloudflare"] .ttk-chart-wrap,
+[data-theme="cloudflare"] .ttk-mtf { background: #FFFBF8; }
+[data-theme="cloudflare"] .tp-strat-kpi-strip strong,
+[data-theme="cloudflare"] .tp-strat-greeks-strip strong,
+[data-theme="cloudflare"] .tp-architect-bar strong,
+[data-theme="cloudflare"] .tp-mistakes-head,
+[data-theme="cloudflare"] .tp-mistake-top strong,
+[data-theme="cloudflare"] .ttk-guide-head strong,
+[data-theme="cloudflare"] .ttk-guide-grid strong,
+[data-theme="cloudflare"] .ttk-tile strong,
+[data-theme="cloudflare"] .ttk-verdict-copy strong { color: #1D1F20; }
+[data-theme="cloudflare"] .tp-journal-notes-wrap textarea { background: #FFFFFF; color: #1D1F20; }
+
 * { box-sizing: border-box; }
 html { scroll-behavior: smooth; }
 body {
