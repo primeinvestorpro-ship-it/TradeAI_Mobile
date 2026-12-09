@@ -436,7 +436,11 @@ body.tp-sidebar-collapsed .tp-side-mode { flex: none; width: 100%; }
 }
 [data-theme="tradeal-light"] .tp-view-mode-bar { background: rgba(248, 250, 252, 0.92); }
 .tp-view-mode-lbl { font-size: 9px; font-weight: 800; color: #8EA2BE; text-transform: uppercase; letter-spacing: .04em; margin-right: 2px; }
-.tp-vm-pnl { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; padding: 3px 8px; border-radius: 7px; border: 1px solid var(--tp-border); background: rgba(15,23,42,.55); font-size: 9.5px; color: #94A3B8; }
+.tp-vm-pnl { margin-left: auto; display: inline-flex; align-items: center; gap: 10px; padding: 3px 8px; border-radius: 7px; border: 1px solid var(--tp-border); background: rgba(15,23,42,.55); font-size: 9.5px; color: #94A3B8; font-variant-numeric: tabular-nums; }
+@media (max-width: 780px) { .tp-vm-pnl { margin-left: 0; width: 100%; justify-content: space-between; } }
+.tp-card { transition: border-color .18s ease, box-shadow .18s ease, background-color .18s ease; }
+.tp-index-card:hover, .tp-metric-card:hover, .tp-journal-card:hover { border-color: var(--tp-border-strong); }
+.tp-index-value, .tp-metric-value, .tp-mini-table td, .tp-chain-table td, .tp-strat-kpi-strip strong, .tp-strat-greeks-strip strong, .tp-journal-card strong { font-variant-numeric: tabular-nums; }
 [data-theme="tradeal-light"] .tp-vm-pnl { background: #FFFFFF; color: #475569; }
 .tp-vm-pnl strong { font-family: var(--tp-mono); font-size: 10.5px; margin-left: 3px; }
 .tp-journal-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(185px, 1fr)); gap: 8px; margin: 10px 0; }

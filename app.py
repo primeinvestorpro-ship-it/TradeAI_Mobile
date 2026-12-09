@@ -1818,7 +1818,10 @@ def option_manual_order():
     strike          = incoming.get("strike")
     expiry          = incoming.get("expiry", "")
     transaction_type = (incoming.get("transaction_type") or "BUY").strip().upper()
-    quantity        = int(incoming.get("quantity") or incoming.get("lots", 1))
+    try:
+        quantity    = int(incoming.get("quantity") or incoming.get("lots", 1))
+    except (TypeError, ValueError):
+        return jsonify({"ok": False, "error": "quantity must be a valid integer"}), 400
     product         = (incoming.get("product") or "MIS").strip().upper()
     if product not in ("MIS", "NRML", "CNC"):
         product = "MIS"
@@ -2434,13 +2437,18 @@ def telegram_detect_route():
     return jsonify(res), (200 if res.get("ok") else 400)
 
 
+def _normalize_wa_phone(raw: Any, default: str = "916302033569") -> str:
+    digits = "".join(ch for ch in str(raw or default) if ch.isdigit())
+    if len(digits) == 10:
+        digits = "91" + digits
+    return digits or default
+
+
 @app.route("/api/alerts/openwa/generate-key", methods=["POST"])
 def openwa_generate_key_route():
     import secrets
     incoming = request.get_json(force=True, silent=True) or {}
-    digits = "".join(ch for ch in str(incoming.get("phone") or "916302033569") if ch.isdigit())
-    if len(digits) == 10:
-        digits = "91" + digits
+    digits = _normalize_wa_phone(incoming.get("phone"))
     openwa_url = (incoming.get("openwa_url") or WHATSAPP_NOTIFIER.get_config().get("openwa_url") or "http://127.0.0.1:2785").strip().rstrip("/")
     api_key = "owa_k1_" + secrets.token_hex(24)
     sess_name = f"tradeai-{digits[-10:]}"
@@ -2468,9 +2476,7 @@ def openwa_connect_route():
     cfg = WHATSAPP_NOTIFIER.get_config()
     base_url = (incoming.get("openwa_url") or cfg.get("openwa_url") or "http://127.0.0.1:2785").strip().rstrip("/")
     api_key = (incoming.get("openwa_key") or cfg.get("openwa_key") or "").strip()
-    digits = "".join(ch for ch in str(incoming.get("phone") or cfg.get("openwa_phone") or "916302033569") if ch.isdigit())
-    if len(digits) == 10:
-        digits = "91" + digits
+    digits = _normalize_wa_phone(incoming.get("phone") or cfg.get("openwa_phone"))
     sess_name = (incoming.get("openwa_session") or cfg.get("openwa_session") or f"tradeai-{digits[-10:]}").strip()
     if not api_key:
         return jsonify({"ok": False, "error": "Generate or paste an OpenWA API key first."}), 400
@@ -2549,9 +2555,9 @@ def openwa_test_route():
         cfg["openwa_url"] = incoming["openwa_url"]
     if incoming.get("openwa_key"):
         cfg["openwa_key"] = incoming["openwa_key"]
-    if incoming.get("phone"):
-        cfg["openwa_phone"] = incoming["phone"]
-    msg = f"✅ TradeAi Pro OpenWA Connected for 6302033569! ({datetime.datetime.now().strftime('%H:%M:%S IST')})"
+    target_phone = _normalize_wa_phone(incoming.get("phone") or cfg.get("openwa_phone"))
+    cfg["openwa_phone"] = target_phone
+    msg = f"✅ TradeAi Pro OpenWA Connected for {target_phone}! ({datetime.datetime.now().strftime('%H:%M:%S IST')})"
     res = WHATSAPP_NOTIFIER.send_sync(msg, cfg=cfg)
     return jsonify(res), (200 if res.get("ok") else 400)
 
