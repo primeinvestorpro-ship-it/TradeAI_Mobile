@@ -929,3 +929,130 @@ def evaluate_alerts(
             "status": "stale",
         })
     return alerts
+
+
+def compute_trap_indicator(chain: Dict[str, Any] | None) -> Dict[str, Any]:
+    """
+    Detect Option Writer Traps (Call Writer Trap -> Bullish / Probable Buy,
+    Put Writer Trap -> Bearish / Probable Sell) from live option chain strikes,
+    spot price, OI walls, and intraday OI/price changes.
+    """
+    if not chain or not chain.get("rows"):
+        return {
+            "ok": False,
+            "signal": "UNAVAILABLE",
+            "bias": "neutral",
+            "intensity": 0,
+            "summary": "Load an option chain to evaluate writer traps.",
+            "trapped_strikes": [],
+        }
+
+    spot = as_float(chain.get("spot_price"))
+    step = as_float(chain.get("strike_interval")) or 50.0
+    rows = chain.get("rows") or []
+    if spot is None or spot <= 0:
+        return {
+            "ok": False,
+            "signal": "UNAVAILABLE",
+            "bias": "neutral",
+            "intensity": 0,
+            "summary": "Spot price unavailable.",
+            "trapped_strikes": [],
+        }
+
+    # Find dominant Call & Put OI walls
+    max_ce_oi = max((as_float((r.get("ce") or {}).get("oi")) or 0.0) for r in rows) or 1.0
+    max_pe_oi = max((as_float((r.get("pe") or {}).get("oi")) or 0.0) for r in rows) or 1.0
+
+    ce_trap_score = 0.0
+    pe_trap_score = 0.0
+    trapped_strikes: List[Dict[str, Any]] = []
+
+    for r in rows:
+        strike = as_float(r.get("strike"))
+        if strike is None:
+            continue
+        ce = r.get("ce") or {}
+        pe = r.get("pe") or {}
+        ce_oi = as_float(ce.get("oi")) or 0.0
+        pe_oi = as_float(pe.get("oi")) or 0.0
+        ce_chg = as_float(ce.get("change_oi")) or 0.0
+        pe_chg = as_float(pe.get("change_oi")) or 0.0
+        ce_ltp = as_float(ce.get("ltp")) or 0.0
+        pe_ltp = as_float(pe.get("ltp")) or 0.0
+        ce_prev = as_float(ce.get("prev_ltp"))
+        pe_prev = as_float(pe.get("prev_ltp"))
+
+        # Call Writer Trap: Spot pushed above/into heavy Call OI strike & CE writers unwinding or squeezing
+        if ce_oi >= max_ce_oi * 0.25 and spot >= strike - 0.5 * step and spot <= strike + 3.0 * step:
+            breached = spot > strike
+            unwinding = ce_chg < 0
+            squeezing = ce_prev is not None and ce_ltp > ce_prev
+            weight = (ce_oi / max_ce_oi) * (1.2 if breached else 0.7) * (1.25 if unwinding else 0.85) * (1.15 if squeezing else 1.0)
+            ce_trap_score += weight * 45.0
+            if breached or unwinding:
+                trapped_strikes.append({
+                    "strike": strike,
+                    "writer_side": "CE Writers",
+                    "oi": int(ce_oi),
+                    "change_oi": int(ce_chg) if ce.get("change_oi") is not None else None,
+                    "ltp": ce_ltp,
+                    "status": "TRAPPED" if (breached and unwinding) else ("BREACHED" if breached else "PRESSURE"),
+                    "bias": "Bullish",
+                })
+
+        # Put Writer Trap: Spot dropped below/into heavy Put OI strike & PE writers unwinding or squeezing
+        if pe_oi >= max_pe_oi * 0.25 and spot <= strike + 0.5 * step and spot >= strike - 3.0 * step:
+            breached = spot < strike
+            unwinding = pe_chg < 0
+            squeezing = pe_prev is not None and pe_ltp > pe_prev
+            weight = (pe_oi / max_pe_oi) * (1.2 if breached else 0.7) * (1.25 if unwinding else 0.85) * (1.15 if squeezing else 1.0)
+            pe_trap_score += weight * 45.0
+            if breached or unwinding:
+                trapped_strikes.append({
+                    "strike": strike,
+                    "writer_side": "PE Writers",
+                    "oi": int(pe_oi),
+                    "change_oi": int(pe_chg) if pe.get("change_oi") is not None else None,
+                    "ltp": pe_ltp,
+                    "status": "TRAPPED" if (breached and unwinding) else ("BREACHED" if breached else "PRESSURE"),
+                    "bias": "Bearish",
+                })
+
+    ce_score = round(min(100.0, ce_trap_score), 1)
+    pe_score = round(min(100.0, pe_trap_score), 1)
+    net = ce_score - pe_score
+
+    if ce_score >= 30.0 and net >= 15.0:
+        signal = "CALL WRITER TRAP"
+        bias = "bullish"
+        intensity = int(round(ce_score))
+        action = "Probable Buy (PB) · Buy ATM CE / Bull Call Spread"
+        summary = "Call writers are breached/unwinding above resistance — short-covering momentum favors upside."
+    elif pe_score >= 30.0 and net <= -15.0:
+        signal = "PUT WRITER TRAP"
+        bias = "bearish"
+        intensity = int(round(pe_score))
+        action = "Probable Sell (PS) · Buy ATM PE / Bear Put Spread"
+        summary = "Put writers are breached/unwinding below support — unwinding pressure favors downside."
+    else:
+        signal = "NO TRAP (BALANCED)"
+        bias = "neutral"
+        intensity = int(round(max(ce_score, pe_score)))
+        action = "Probable Exit / Wait (PE) · Range or Iron Condor"
+        summary = "Neither Call nor Put writers are severely trapped — option sellers remain in control."
+
+    trapped_strikes.sort(key=lambda x: (0 if x["status"] == "TRAPPED" else 1, -x["oi"]))
+    return {
+        "ok": True,
+        "ticker": chain.get("ticker"),
+        "spot": spot,
+        "signal": signal,
+        "bias": bias,
+        "intensity": intensity,
+        "ce_trap_score": ce_score,
+        "pe_trap_score": pe_score,
+        "action": action,
+        "summary": summary,
+        "trapped_strikes": trapped_strikes[:8],
+    }

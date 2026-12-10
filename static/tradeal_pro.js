@@ -695,6 +695,7 @@
 
     // Greeks table
     renderGreeksTable(chain.rows || [], chain);
+    if (typeof renderTrapIndicator === "function") renderTrapIndicator(pro.trap, chain.ticker);
 
     // Chain footer
     setText("chainSubtitle", chain.ticker + " · expiry " + (chain.nearest_expiry || "N/A") + " · " + (chain.rows || []).length + " strikes");
@@ -753,6 +754,46 @@
         '<span class="tp-buildup-tag ' + (klass[b.put] || "buildup-unwind") + '">PE ' + (b.put || "—") + "</span></div>";
     }).join("");
   }
+
+  function renderTrapIndicator(trap, ticker) {
+    setText("tpTrapTicker", ticker || S.ticker || "NIFTY");
+    if (!trap || !trap.ok) return;
+    var banner = $("#tpTrapBanner");
+    if (banner) banner.className = "tp-trap-banner " + (trap.bias || "neutral");
+    setText("tpTrapSignal", trap.signal || "NO TRAP");
+    setText("tpTrapAction", trap.action || "—");
+    setText("tpTrapCeScore", (trap.ce_trap_score || 0) + "%");
+    setText("tpTrapPeScore", (trap.pe_trap_score || 0) + "%");
+    setText("tpTrapIntensity", (trap.intensity || 0) + "%");
+    setText("tpTrapSummary", trap.summary || "—");
+    setText("tpTrapBadge", (trap.bias || "neutral").toUpperCase() + " · " + (trap.intensity || 0) + "%");
+
+    var tbody = $("#tpTrapBody");
+    if (!tbody) return;
+    var list = trap.trapped_strikes || [];
+    if (!list.length) {
+      tbody.innerHTML = '<tr><td colspan="7" class="muted-cell">No writer strikes breached or unwinding right now.</td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(function (t) {
+      var isBull = t.bias === "Bullish";
+      return "<tr>" +
+        "<td><strong>" + fmtNum(t.strike, 0) + "</strong></td>" +
+        "<td>" + esc(t.writer_side) + "</td>" +
+        "<td>" + compact(t.oi) + "</td>" +
+        "<td>" + (t.change_oi === null || t.change_oi === undefined ? "—" : compactSigned(t.change_oi)) + "</td>" +
+        "<td>₹" + fmtPrice(t.ltp) + "</td>" +
+        '<td><span class="tp-greeks-badge ' + (t.status === "TRAPPED" ? "focus" : "") + '">' + esc(t.status) + "</span></td>" +
+        '<td style="color:' + (isBull ? "#10b981" : "#ef4444") + ';font-weight:700;">' + esc(t.bias) + "</td>" +
+        "</tr>";
+    }).join("");
+  }
+
+  window.tpRefreshTrap = function () {
+    api("/api/pro/trap?ticker=" + encodeURIComponent(S.ticker) + "&force=1").then(function (res) {
+      if (res && res.ok) renderTrapIndicator(res, res.ticker);
+    });
+  };
 
   function renderGreeksTable(rows, chain) {
     var tbody = $("#greeksTableBody");

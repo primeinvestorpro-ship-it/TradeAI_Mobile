@@ -104,6 +104,9 @@
         <button class="tp-nav-item" data-nav="oi" data-target="oi-intelligence">
           <svg class="icon"><use href="#i-oi"></use></svg><span>OI Intelligence</span>
         </button>
+        <button class="tp-nav-item" data-nav="trap" data-target="trap-indicator">
+          <svg class="icon"><use href="#i-strategy"></use></svg><span>Trap Indicator</span>
+        </button>
         <button class="tp-nav-item" data-nav="market" data-target="market-analytics">
           <svg class="icon"><use href="#i-market"></use></svg><span>Market Overview</span>
         </button>
@@ -844,6 +847,45 @@
           <div class="tp-buildup-grid" id="oiBuildup"><div class="tp-empty-inline">Build-up classification appears after two chain snapshots.</div></div>
           <div class="tp-info-note">ΔOI is measured against the previous server snapshot for the same contract. Price/OI build-up labels use the standard four-quadrant model.</div>
         </article>
+      </section>
+
+      <!-- Option Writer Trap Indicator (Quantsapp-style) -->
+      <section class="tp-card" id="trap-indicator" style="margin-bottom:12px;">
+        <header class="tp-card-head" style="flex-wrap:wrap;gap:8px;">
+          <div class="tp-card-title">
+            <span class="tp-title-icon tp-title-amber">🪤</span>
+            <div>
+              <h2>Option Writer Trap Indicator — <span id="tpTrapTicker">NIFTY</span></h2>
+              <p>Detects trapped Call/Put writers forced to unwind on breakout/breakdown</p>
+            </div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+            <span class="tp-live-mini" id="tpTrapBadge">—</span>
+            <button type="button" class="tp-btn-xs" onclick="tpRefreshTrap()">🔄 Scan Now</button>
+          </div>
+        </header>
+        <div class="tp-trap-banner neutral" id="tpTrapBanner">
+          <div class="tp-trap-top">
+            <strong id="tpTrapSignal">NO TRAP (BALANCED)</strong>
+            <span id="tpTrapAction">Load option chain to evaluate writer traps</span>
+          </div>
+          <div class="tp-trap-meters">
+            <div><span>Call Writer Trap (Bullish PB)</span><strong id="tpTrapCeScore">0%</strong></div>
+            <div><span>Put Writer Trap (Bearish PS)</span><strong id="tpTrapPeScore">0%</strong></div>
+            <div><span>Trap Intensity</span><strong id="tpTrapIntensity">0%</strong></div>
+          </div>
+          <p id="tpTrapSummary" class="tp-trap-summary">—</p>
+        </div>
+        <div class="tp-table-wrap" style="max-height:190px;overflow-y:auto;margin-top:8px;">
+          <table class="tp-mini-table">
+            <thead>
+              <tr><th>Strike</th><th>Trapped Side</th><th>OI</th><th>ΔOI</th><th>LTP</th><th>Status</th><th>Bias</th></tr>
+            </thead>
+            <tbody id="tpTrapBody">
+              <tr><td colspan="7" class="muted-cell">No trapped writer strikes detected yet.</td></tr>
+            </tbody>
+          </table>
+        </div>
       </section>
 
       <!-- Bottom row -->

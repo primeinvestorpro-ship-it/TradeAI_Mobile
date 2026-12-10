@@ -414,6 +414,7 @@ def _chain_snapshot(ticker: str, expiry: Optional[str], strikes_n: int, force: b
             "oi": oi,
             "skew": pa.skew_snapshot(rows, atm),
             "iv_smile": pa.iv_smile(rows),
+            "trap": pa.compute_trap_indicator(raw),
             "oi_buildup": [
                 {
                     "strike": r.get("strike"),
@@ -1286,6 +1287,17 @@ def chain():
     strikes = int(request.args.get("strikes_n") or 10)
     force = bool(request.args.get("force"))
     return jsonify(_chain_snapshot(ticker, expiry, strikes, force))
+
+
+@pro_bp.get("/api/pro/trap")
+def trap_indicator():
+    ticker = (request.args.get("ticker") or _settings().get("ticker") or "NIFTY").strip().upper()
+    force = bool(request.args.get("force"))
+    chain = _chain_snapshot(ticker, None, 10, force)
+    if not chain.get("ok"):
+        return jsonify({"ok": False, "error": chain.get("error") or "Chain unavailable", "ticker": ticker})
+    trap = (chain.get("pro") or {}).get("trap") or pa.compute_trap_indicator(chain)
+    return jsonify({"ok": True, "ticker": ticker, **trap, "as_of": _iso_now()})
 
 
 @pro_bp.get("/api/pro/accounts")

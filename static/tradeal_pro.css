@@ -458,6 +458,20 @@ body.tp-sidebar-collapsed .tp-side-mode { flex: none; width: 100%; }
 .tp-journal-notes-wrap { display: flex; flex-direction: column; gap: 6px; }
 .tp-journal-notes-wrap label { font-size: 9.5px; font-weight: 800; color: #8EA2BE; }
 .tp-journal-notes-wrap textarea { width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--tp-border); background: rgba(15,23,42,.5); color: #F1F5F9; font-size: 11px; resize: vertical; }
+.tp-trap-banner { padding: 10px 12px; border-radius: 9px; border: 1px solid var(--tp-border); background: rgba(15,23,42,.35); display: flex; flex-direction: column; gap: 7px; }
+:is([data-theme="tradeal-light"], [data-theme="cloudflare"], [data-theme="hostycare"]) .tp-trap-banner { background: var(--tp-card-2); }
+.tp-trap-banner.bullish { border-color: rgba(16,185,129,.55); background: rgba(16,185,129,.09); }
+.tp-trap-banner.bearish { border-color: rgba(239,68,68,.55); background: rgba(239,68,68,.09); }
+.tp-trap-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.tp-trap-top strong { font-size: 13px; font-weight: 800; color: var(--tp-text); }
+.tp-trap-banner.bullish .tp-trap-top strong { color: #10B981; }
+.tp-trap-banner.bearish .tp-trap-top strong { color: #EF4444; }
+.tp-trap-top span { font-size: 10.5px; font-weight: 700; color: var(--tp-text-2); }
+.tp-trap-meters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.tp-trap-meters > div { padding: 6px 8px; border-radius: 6px; border: 1px solid var(--tp-border); background: rgba(148,163,184,.05); display: flex; justify-content: space-between; align-items: center; }
+.tp-trap-meters span { font-size: 8.5px; font-weight: 700; color: var(--tp-text-2); }
+.tp-trap-meters strong { font-family: var(--tp-mono); font-size: 11px; font-weight: 800; color: var(--tp-text); }
+.tp-trap-summary { margin: 0; font-size: 9.5px; color: var(--tp-text-2); }
 [data-theme="tradeal-light"] .tp-journal-notes-wrap textarea { background: #FFFFFF; color: #0F172A; }
 .tp-timestamp { color: var(--tp-muted); font-size: 9.5px; font-family: var(--tp-mono); }
 .tp-ghost-btn {
