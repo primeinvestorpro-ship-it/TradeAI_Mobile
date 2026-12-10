@@ -871,6 +871,9 @@
               <option value="15minute" selected>15m</option>
               <option value="60minute">1h</option>
             </select>
+            <label style="display:inline-flex;align-items:center;gap:4px;font-size:10px;font-weight:700;cursor:pointer;" title="A+ Strict Filter: EMA20 slope, >=1.4x vol, strong candle body, skip midday chop">
+              <input type="checkbox" id="tpTrapBtStrict" checked /> A+ Filter
+            </label>
             <button type="button" class="tp-btn-xs" onclick="tpRunTrapBacktest()">▶ Backtest</button>
             <button type="button" class="tp-btn-xs" onclick="tpRefreshTrap()">🔄 Scan Now</button>
           </div>

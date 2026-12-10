@@ -798,8 +798,9 @@
   window.tpRunTrapBacktest = function () {
     var days = (document.getElementById("tpTrapBtDays") && document.getElementById("tpTrapBtDays").value) || "15";
     var tf = (document.getElementById("tpTrapBtTf") && document.getElementById("tpTrapBtTf").value) || "15minute";
+    var strict = !!(document.getElementById("tpTrapBtStrict") && document.getElementById("tpTrapBtStrict").checked);
     setText("tpTrapBtStats", "Running backtest…");
-    api("/api/pro/trap/backtest?ticker=" + encodeURIComponent(S.ticker) + "&days=" + encodeURIComponent(days) + "&interval=" + encodeURIComponent(tf))
+    api("/api/pro/trap/backtest?ticker=" + encodeURIComponent(S.ticker) + "&days=" + encodeURIComponent(days) + "&interval=" + encodeURIComponent(tf) + "&strict=" + (strict ? "1" : "0"))
       .then(function (res) {
         var tbody = document.getElementById("tpTrapBtBody");
         if (!res || !res.ok) {
@@ -807,7 +808,7 @@
           if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="muted-cell">' + esc((res && res.error) || "No historical candles.") + "</td></tr>";
           return;
         }
-        setText("tpTrapBtStats", (res.total_traps || 0) + " traps · Win Rate " + (res.win_rate || 0) + "% (" + (res.wins || 0) + "W/" + (res.losses || 0) + "L) · Net " + (res.net_points >= 0 ? "+" : "") + res.net_points + " pts");
+        setText("tpTrapBtStats", (res.strict ? "[A+ Filter] " : "[Raw] ") + (res.total_traps || 0) + " traps · Win Rate " + (res.win_rate || 0) + "% (" + (res.wins || 0) + "W/" + (res.losses || 0) + "L) · Net " + (res.net_points >= 0 ? "+" : "") + res.net_points + " pts");
         if (!tbody) return;
         var evs = res.events || [];
         if (!evs.length) {

@@ -1305,11 +1305,12 @@ def trap_backtest():
     ticker = (request.args.get("ticker") or _settings().get("ticker") or "NIFTY").strip().upper()
     interval = (request.args.get("interval") or "15minute").strip()
     days = max(3, min(60, int(request.args.get("days") or 15)))
+    strict = str(request.args.get("strict") or "").strip().lower() in ("1", "true", "yes")
     chart = _chart_snapshot(ticker, interval=interval, days=days, force=False)
     if not chart.get("ok") or not chart.get("candles"):
         return jsonify({"ok": False, "error": chart.get("error") or "Historical candles unavailable", "ticker": ticker})
     step = 100.0 if ticker in ("BANKNIFTY", "SENSEX", "BANKEX") else 50.0
-    bt = pa.backtest_trap_indicator(chart["candles"], ticker=ticker, step=step)
+    bt = pa.backtest_trap_indicator(chart["candles"], ticker=ticker, step=step, strict=strict)
     return jsonify({**bt, "interval": interval, "days": days, "as_of": _iso_now()})
 
 

@@ -1064,11 +1064,14 @@ def backtest_trap_indicator(
     step: float = 50.0,
     lookback: int = 20,
     hold_bars: int = 6,
+    strict: bool = False,
 ) -> Dict[str, Any]:
     """
     Replay historical OHLCV candles to find where and when Option Writer Traps
     occurred (breakouts past 20-bar resistance/support round strikes with volume
     expansion) and compute forward points & win rate.
+    When ``strict=True`` (A+ Filter), applies EMA20 slope, >=1.4x volume,
+    strong candle body (>=45%), anti-chop efficiency, and avoids midday chop.
     """
     bars = list(candles or [])
     if len(bars) < lookback + 2:
@@ -1082,6 +1085,16 @@ def backtest_trap_indicator(
     step_f = float(step or 50.0)
     if step_f <= 0:
         step_f = 50.0
+
+    # Precompute EMA20 for trend alignment in A+ Strict mode
+    closes = [as_float(b.get("close")) or 0.0 for b in bars]
+    ema20: List[float] = []
+    k_ema = 2.0 / (20.0 + 1.0)
+    for idx_c, cl in enumerate(closes):
+        if idx_c == 0:
+            ema20.append(cl)
+        else:
+            ema20.append(cl * k_ema + ema20[-1] * (1.0 - k_ema))
 
     events: List[Dict[str, Any]] = []
     cooldown_until = -1
@@ -1099,12 +1112,33 @@ def backtest_trap_indicator(
         if None in (o, h, l, c) or c <= 0:
             continue
 
+        t_raw = cur.get("time") or cur.get("date") or ""
+        if isinstance(t_raw, (int, float)):
+            t_str = _dt.datetime.fromtimestamp(float(t_raw), tz=_dt.timezone(_dt.timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d %H:%M")
+        else:
+            t_str = str(t_raw).replace("T", " ")[:16]
+
+        if strict and len(t_str) >= 16:
+            hhmm = t_str[11:16]
+            if ("11:45" <= hhmm <= "13:15") or (hhmm >= "15:05"):
+                continue
+
         prev_high = max((as_float(b.get("high")) or 0.0) for b in win)
         prev_low = min((as_float(b.get("low")) or c) for b in win)
         vols = [as_float(b.get("volume")) or 0.0 for b in win if (as_float(b.get("volume")) or 0.0) > 0]
         avg_vol = (sum(vols) / len(vols)) if vols else 0.0
-        vol_ok = (avg_vol <= 0) or (v >= avg_vol * 1.15)
+        vol_mult = 1.40 if strict else 1.15
+        vol_ok = (avg_vol <= 0) or (v >= avg_vol * vol_mult)
         vol_ratio = round(v / avg_vol, 2) if avg_vol > 0 else None
+
+        if strict:
+            bar_rng = max(h - l, 1e-6)
+            if (abs(c - o) / bar_rng) < 0.45:
+                continue
+            win_start_c = as_float(win[0].get("close")) or c
+            eff = abs(c - win_start_c) / max(prev_high - prev_low, 1e-6)
+            if eff < 0.35:
+                continue
 
         res_strike = round(prev_high / step_f) * step_f
         sup_strike = round(prev_low / step_f) * step_f
@@ -1113,14 +1147,17 @@ def backtest_trap_indicator(
         breached_strike = None
         reason = ""
 
-        if c > prev_high and c > o and vol_ok:
+        ema_up = (not strict) or (c > ema20[i] and ema20[i] > ema20[i - 1])
+        ema_dn = (not strict) or (c < ema20[i] and ema20[i] < ema20[i - 1])
+
+        if c > prev_high and c > o and vol_ok and ema_up:
             trap_type = "CALL WRITER TRAP"
             breached_strike = res_strike
-            reason = f"Closed above 20-bar high ({prev_high:.1f}) & {int(res_strike)} CE wall" + (f" ({vol_ratio}× vol)" if vol_ratio else "")
-        elif c < prev_low and c < o and vol_ok:
+            reason = ("A+ " if strict else "") + f"Closed above 20-bar high ({prev_high:.1f}) & {int(res_strike)} CE wall" + (f" ({vol_ratio}× vol)" if vol_ratio else "")
+        elif c < prev_low and c < o and vol_ok and ema_dn:
             trap_type = "PUT WRITER TRAP"
             breached_strike = sup_strike
-            reason = f"Closed below 20-bar low ({prev_low:.1f}) & {int(sup_strike)} PE wall" + (f" ({vol_ratio}× vol)" if vol_ratio else "")
+            reason = ("A+ " if strict else "") + f"Closed below 20-bar low ({prev_low:.1f}) & {int(sup_strike)} PE wall" + (f" ({vol_ratio}× vol)" if vol_ratio else "")
 
         if not trap_type:
             continue
@@ -1130,12 +1167,6 @@ def backtest_trap_indicator(
         exit_px = as_float(exit_bar.get("close")) or c
         raw_pts = (exit_px - c) if trap_type == "CALL WRITER TRAP" else (c - exit_px)
         pts = round(raw_pts, 2)
-
-        t_raw = cur.get("time") or cur.get("date") or ""
-        if isinstance(t_raw, (int, float)):
-            t_str = _dt.datetime.fromtimestamp(float(t_raw), tz=_dt.timezone(_dt.timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d %H:%M")
-        else:
-            t_str = str(t_raw).replace("T", " ")[:16]
 
         events.append({
             "time": t_str,
@@ -1161,6 +1192,7 @@ def backtest_trap_indicator(
     return {
         "ok": True,
         "ticker": ticker,
+        "strict": bool(strict),
         "total_traps": len(events),
         "wins": wins,
         "losses": losses,
