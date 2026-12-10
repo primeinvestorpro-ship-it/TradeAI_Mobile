@@ -1056,3 +1056,117 @@ def compute_trap_indicator(chain: Dict[str, Any] | None) -> Dict[str, Any]:
         "summary": summary,
         "trapped_strikes": trapped_strikes[:8],
     }
+
+
+def backtest_trap_indicator(
+    candles: Sequence[Dict[str, Any]],
+    ticker: str = "NIFTY",
+    step: float = 50.0,
+    lookback: int = 20,
+    hold_bars: int = 6,
+) -> Dict[str, Any]:
+    """
+    Replay historical OHLCV candles to find where and when Option Writer Traps
+    occurred (breakouts past 20-bar resistance/support round strikes with volume
+    expansion) and compute forward points & win rate.
+    """
+    bars = list(candles or [])
+    if len(bars) < lookback + 2:
+        return {
+            "ok": False,
+            "error": "Insufficient historical candles for backtest",
+            "ticker": ticker,
+            "events": [],
+        }
+
+    step_f = float(step or 50.0)
+    if step_f <= 0:
+        step_f = 50.0
+
+    events: List[Dict[str, Any]] = []
+    cooldown_until = -1
+
+    for i in range(lookback, len(bars) - 1):
+        if i <= cooldown_until:
+            continue
+        win = bars[i - lookback:i]
+        cur = bars[i]
+        o = as_float(cur.get("open"))
+        h = as_float(cur.get("high"))
+        l = as_float(cur.get("low"))
+        c = as_float(cur.get("close"))
+        v = as_float(cur.get("volume")) or 0.0
+        if None in (o, h, l, c) or c <= 0:
+            continue
+
+        prev_high = max((as_float(b.get("high")) or 0.0) for b in win)
+        prev_low = min((as_float(b.get("low")) or c) for b in win)
+        vols = [as_float(b.get("volume")) or 0.0 for b in win if (as_float(b.get("volume")) or 0.0) > 0]
+        avg_vol = (sum(vols) / len(vols)) if vols else 0.0
+        vol_ok = (avg_vol <= 0) or (v >= avg_vol * 1.15)
+        vol_ratio = round(v / avg_vol, 2) if avg_vol > 0 else None
+
+        res_strike = round(prev_high / step_f) * step_f
+        sup_strike = round(prev_low / step_f) * step_f
+
+        trap_type = None
+        breached_strike = None
+        reason = ""
+
+        if c > prev_high and c > o and vol_ok:
+            trap_type = "CALL WRITER TRAP"
+            breached_strike = res_strike
+            reason = f"Closed above 20-bar high ({prev_high:.1f}) & {int(res_strike)} CE wall" + (f" ({vol_ratio}× vol)" if vol_ratio else "")
+        elif c < prev_low and c < o and vol_ok:
+            trap_type = "PUT WRITER TRAP"
+            breached_strike = sup_strike
+            reason = f"Closed below 20-bar low ({prev_low:.1f}) & {int(sup_strike)} PE wall" + (f" ({vol_ratio}× vol)" if vol_ratio else "")
+
+        if not trap_type:
+            continue
+
+        exit_idx = min(len(bars) - 1, i + hold_bars)
+        exit_bar = bars[exit_idx]
+        exit_px = as_float(exit_bar.get("close")) or c
+        raw_pts = (exit_px - c) if trap_type == "CALL WRITER TRAP" else (c - exit_px)
+        pts = round(raw_pts, 2)
+
+        t_raw = cur.get("time") or cur.get("date") or ""
+        if isinstance(t_raw, (int, float)):
+            t_str = _dt.datetime.fromtimestamp(float(t_raw), tz=_dt.timezone(_dt.timedelta(hours=5, minutes=30))).strftime("%Y-%m-%d %H:%M")
+        else:
+            t_str = str(t_raw).replace("T", " ")[:16]
+
+        events.append({
+            "time": t_str,
+            "signal": trap_type,
+            "bias": "Bullish" if trap_type == "CALL WRITER TRAP" else "Bearish",
+            "strike": breached_strike,
+            "entry": round(c, 2),
+            "exit": round(exit_px, 2),
+            "points": pts,
+            "win": pts > 0,
+            "reason": reason,
+        })
+        cooldown_until = i + max(2, hold_bars // 2)
+
+    wins = sum(1 for e in events if e["win"])
+    losses = len(events) - wins
+    net_pts = round(sum(e["points"] for e in events), 2)
+    win_rate = round((wins / len(events)) * 100.0, 1) if events else 0.0
+    call_cnt = sum(1 for e in events if e["signal"] == "CALL WRITER TRAP")
+    put_cnt = len(events) - call_cnt
+    events.reverse()  # Most recent first
+
+    return {
+        "ok": True,
+        "ticker": ticker,
+        "total_traps": len(events),
+        "wins": wins,
+        "losses": losses,
+        "win_rate": win_rate,
+        "net_points": net_pts,
+        "call_traps": call_cnt,
+        "put_traps": put_cnt,
+        "events": events[:50],
+    }

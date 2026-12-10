@@ -861,6 +861,17 @@
           </div>
           <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
             <span class="tp-live-mini" id="tpTrapBadge">—</span>
+            <select id="tpTrapBtDays" class="tp-select-sm" style="padding:3px 6px;border-radius:6px;border:1px solid var(--tp-border);background:var(--tp-card-2);color:var(--tp-text);font-size:10px;font-weight:700;">
+              <option value="5">5D</option>
+              <option value="15" selected>15D</option>
+              <option value="30">30D</option>
+            </select>
+            <select id="tpTrapBtTf" class="tp-select-sm" style="padding:3px 6px;border-radius:6px;border:1px solid var(--tp-border);background:var(--tp-card-2);color:var(--tp-text);font-size:10px;font-weight:700;">
+              <option value="5minute">5m</option>
+              <option value="15minute" selected>15m</option>
+              <option value="60minute">1h</option>
+            </select>
+            <button type="button" class="tp-btn-xs" onclick="tpRunTrapBacktest()">▶ Backtest</button>
             <button type="button" class="tp-btn-xs" onclick="tpRefreshTrap()">🔄 Scan Now</button>
           </div>
         </header>
@@ -885,6 +896,22 @@
               <tr><td colspan="7" class="muted-cell">No trapped writer strikes detected yet.</td></tr>
             </tbody>
           </table>
+        </div>
+        <div id="tpTrapBtPanel" style="margin-top:10px;border-top:1px solid var(--tp-border);padding-top:8px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+            <strong style="font-size:10.5px;">📜 Trap Backtest — Where &amp; When It Happened</strong>
+            <span id="tpTrapBtStats" style="font-size:10px;font-weight:700;color:var(--tp-text-2);">Click ▶ Backtest to see historical traps</span>
+          </div>
+          <div class="tp-table-wrap" style="max-height:210px;overflow-y:auto;">
+            <table class="tp-mini-table">
+              <thead>
+                <tr><th>When (IST)</th><th>Trap Signal</th><th>Where (Strike)</th><th>Entry</th><th>Exit</th><th>Points</th><th>Result</th><th>Details</th></tr>
+              </thead>
+              <tbody id="tpTrapBtBody">
+                <tr><td colspan="8" class="muted-cell">Click ▶ Backtest to replay historical writer traps.</td></tr>
+              </tbody>
+            </table>
+          </div>
         </div>
       </section>
 

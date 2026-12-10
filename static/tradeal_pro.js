@@ -795,6 +795,42 @@
     });
   };
 
+  window.tpRunTrapBacktest = function () {
+    var days = (document.getElementById("tpTrapBtDays") && document.getElementById("tpTrapBtDays").value) || "15";
+    var tf = (document.getElementById("tpTrapBtTf") && document.getElementById("tpTrapBtTf").value) || "15minute";
+    setText("tpTrapBtStats", "Running backtest…");
+    api("/api/pro/trap/backtest?ticker=" + encodeURIComponent(S.ticker) + "&days=" + encodeURIComponent(days) + "&interval=" + encodeURIComponent(tf))
+      .then(function (res) {
+        var tbody = document.getElementById("tpTrapBtBody");
+        if (!res || !res.ok) {
+          setText("tpTrapBtStats", (res && res.error) || "Backtest unavailable");
+          if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="muted-cell">' + esc((res && res.error) || "No historical candles.") + "</td></tr>";
+          return;
+        }
+        setText("tpTrapBtStats", (res.total_traps || 0) + " traps · Win Rate " + (res.win_rate || 0) + "% (" + (res.wins || 0) + "W/" + (res.losses || 0) + "L) · Net " + (res.net_points >= 0 ? "+" : "") + res.net_points + " pts");
+        if (!tbody) return;
+        var evs = res.events || [];
+        if (!evs.length) {
+          tbody.innerHTML = '<tr><td colspan="8" class="muted-cell">No writer traps triggered in this window.</td></tr>';
+          return;
+        }
+        tbody.innerHTML = evs.map(function (e) {
+          var isBull = e.bias === "Bullish";
+          var ptsCol = e.points >= 0 ? "#10b981" : "#ef4444";
+          return "<tr>" +
+            "<td>" + esc(e.time || "—") + "</td>" +
+            '<td style="color:' + (isBull ? "#10b981" : "#ef4444") + ';font-weight:700;">' + esc(e.signal) + "</td>" +
+            "<td><strong>" + fmtNum(e.strike, 0) + "</strong></td>" +
+            "<td>" + fmtNum(e.entry, 2) + "</td>" +
+            "<td>" + fmtNum(e.exit, 2) + "</td>" +
+            '<td style="color:' + ptsCol + ';font-weight:800;">' + (e.points >= 0 ? "+" : "") + fmtNum(e.points, 2) + "</td>" +
+            '<td><span class="tp-greeks-badge ' + (e.win ? "" : "focus") + '">' + (e.win ? "WIN" : "LOSS") + "</span></td>" +
+            "<td>" + esc(e.reason || "") + "</td>" +
+            "</tr>";
+        }).join("");
+      });
+  };
+
   function renderGreeksTable(rows, chain) {
     var tbody = $("#greeksTableBody");
     if (!tbody) return;
